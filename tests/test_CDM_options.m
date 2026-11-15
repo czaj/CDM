@@ -117,6 +117,27 @@ end
 report('B6','HessEstFix = 4 falls back to a numerical Hessian',ok,false,detail);
 
 
+%% B17 - the Hessian quality diagnostics are computed and printed
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.HessEstFix = 0;
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    OO = quietOptim(OO);
+    R = CDM(IN,Res,EO,OO);
+    D = R.diagnostics;
+    ok = isfinite(D.MedianSERatioBHHH) && isfinite(D.MinEigHessian) && ...
+        isfinite(D.MaxAbsGradient) && isfinite(D.MaxNewtonStepSE) && ...
+        D.NNonFiniteSE == 0 && any(strcmp(R.R_out(:,1),'Median SE(BHHH)/SE(H)'));
+    detail = sprintf('median SE(BHHH)/SE(H) = %.4f, min eig = %.4g, max|g| = %.3g', ...
+        D.MedianSERatioBHHH,D.MinEigHessian,D.MaxAbsGradient);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('B17','Hessian diagnostics computed, stored and printed',ok,false,detail);
+
+
 %% B4 - covariates of overdispersion
 ok = true; detail = '';
 try

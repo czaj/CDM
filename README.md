@@ -128,6 +128,7 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | `stats` | LL, LL of the constants-only model, McFadden's pseudo-R², (unused), AIC/n, BIC/n, n, r, k |
 | `LLdetailed` | weighted log-likelihood per observation |
 | `HessDiagnostics` | rank, condition number and inversion method of the Hessian |
+| `diagnostics` | quality of the covariance matrix: median SE(BHHH)/SE(H), smallest eigenvalue of the observed Hessian, max abs. gradient, largest Newton step in standard errors, parameters without a finite standard error. Printed under the `Hessian` row of the output and written to `.xls`; a median ratio outside [0.8, 1.25] raises a warning, because the information matrix equality then fails and the standard errors are not fit for a table |
 | `LL`, `hess`, `ihess` | log-likelihood and the (inverse) Hessian |
 | `R_out` | the formatted output table, as written to `.xls` |
 

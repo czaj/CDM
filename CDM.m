@@ -534,6 +534,11 @@ else
     [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,ModelTag);
 end
 
+% Hessian quality diagnostics (Tools/hessianDiagnostics): they only read the
+% matrices computed above and never change the estimate or its standard errors
+[Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,ModelTag, ...
+    @(B) LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),EstimOpt.RobustStd == 1);
+
 
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
@@ -752,6 +757,12 @@ else
 end
 
 Tail(16,2) = {outHessian};
+
+% Hessian quality diagnostics printed next to the 'Hessian' row and saved in
+% the .xlsx output; the same numbers are in Results.diagnostics
+if exist('DiagnosticsTail','var') && ~isempty(DiagnosticsTail)
+    Tail = [Tail; DiagnosticsTail];
+end
 
 if TC_par_index > 0 && TC_par_index <= EstimOpt.NVarA % widens Tail to 3 columns
     Tail(18,1) = {'Descriptive statistics'};
