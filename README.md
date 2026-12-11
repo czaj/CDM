@@ -215,7 +215,7 @@ run_CDM_tests
 ```
 
 #
-The codes are published under a Creative Commons Attribution 4.0 License. This means that you are free to use, share, or modify these codes for any purpose, even commercially. What we ask in return is that you acknowledge the source of the codes or reference one of our papers (see czaj.org/research for details).
+The codes are published under a Creative Commons Attribution 4.0 License. This means that you are free to use, share, or modify these codes for any purpose, even commercially. See the citation guidance in this README for the software and the methods you used.
 
 We provide these codes for two reasons:
 - Evolution - feel free to study, apply, extend, and build upon what we have accomplished.
@@ -224,3 +224,13 @@ We provide these codes for two reasons:
 The codes come with no warranty – we try to make them error free and as researcher friendly as possible; however, certain errors may remain. The demos and documentation are rather scant; if you want to use these codes, be prepared to spend a significant amount of time understanding them.
 
 You may want to begin by adding the CDM and [Tools](https://github.com/czaj/Tools) folders to your Matlab path and checking out `CDM_demo.m`, or refer to http://czaj.org/research/supplementary-materials for software codes that accompany our papers.
+
+## How to cite
+
+Mikołaj Czajkowski, Katarzyna Skrzypek. *CDM: count data models for recreation demand in MATLAB*. GitHub, [czaj/CDM](https://github.com/czaj/CDM). Include the release tag or the commit permalink for the version used.
+
+- **On-site trip counts: truncation and endogenous stratification.** Shaw (1988). [On-site samples' regression: Problems of non-negative integers, truncation, and endogenous stratification](https://doi.org/10.1016/0304-4076(88)90003-6).
+
+- **Recreation demand: an application with individual values of travel time.** Czajkowski et al. (2019). [The Individual Travel Cost Method with Consumer-Specific Values of Travel Time Savings](https://doi.org/10.1007/s10640-019-00355-6).
+
+For truncated, endogenously stratified recreation counts with unobserved heterogeneity, cite [Englin & Shonkwiler (1995), Estimating social welfare using count data models](https://doi.org/10.1006/jeem.1995.1053). For the latent-factor extension, give the CDM commit and identify the sampling correction and latent distribution used, as described in [HYBRID.md](HYBRID.md).
