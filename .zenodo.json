@@ -1,0 +1,39 @@
+{
+  "title": "CDM: count data models for recreation demand in MATLAB",
+  "upload_type": "software",
+  "description": "<p>MATLAB package for count data models, in particular for single-site travel cost studies of recreation demand: Poisson, negative binomial (NB1, NB2, NB-P), zero-inflated and hurdle models, with corrections for on-site sampling (truncation and endogenous stratification), and hybrid count models with latent variables.</p><p>Please cite the software (with the version used) and the methodological sources listed in the README.</p>",
+  "creators": [
+    {
+      "name": "Czajkowski, Mikołaj",
+      "affiliation": "University of Warsaw",
+      "orcid": "0000-0001-5118-2308"
+    },
+    {
+      "name": "Skrzypek, Katarzyna"
+    }
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "keywords": [
+    "count data models",
+    "travel cost method",
+    "recreation demand",
+    "negative binomial",
+    "on-site sampling",
+    "MATLAB"
+  ],
+  "language": "eng",
+  "related_identifiers": [
+    {
+      "identifier": "10.1007/s10640-019-00355-6",
+      "relation": "references",
+      "resource_type": "publication-article",
+      "scheme": "doi"
+    }
+  ],
+  "communities": [
+    {
+      "identifier": "czaj"
+    }
+  ]
+}
