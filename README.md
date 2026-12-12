@@ -1,4 +1,7 @@
 # CDM
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25133480.svg)](https://doi.org/10.5281/zenodo.25133480)
+
 Count Data Models
 
 This is a package of Matlab scripts and functions that allow for the estimation of count data models, in particular for single-site travel cost method (TCM) studies of recreation demand. The dependent variable is a count — the number of trips a respondent takes — and the package covers the sampling schemes that on-site and off-site recreation surveys typically produce.
@@ -227,7 +230,7 @@ You may want to begin by adding the CDM and [Tools](https://github.com/czaj/Tool
 
 ## How to cite
 
-Mikołaj Czajkowski, Katarzyna Skrzypek. *CDM: count data models for recreation demand in MATLAB*. GitHub, [czaj/CDM](https://github.com/czaj/CDM). Include the release tag or the commit permalink for the version used.
+Mikołaj Czajkowski, Katarzyna Skrzypek. *CDM: count data models for recreation demand in MATLAB*. Zenodo, [doi:10.5281/zenodo.25133480](https://doi.org/10.5281/zenodo.25133480). Source code: [czaj/CDM](https://github.com/czaj/CDM). This DOI covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. Cite the release you used, or give the commit permalink if you used code between releases.
 
 - **On-site trip counts: truncation and endogenous stratification.** Shaw (1988). [On-site samples' regression: Problems of non-negative integers, truncation, and endogenous stratification](https://doi.org/10.1016/0304-4076(88)90003-6).
 
