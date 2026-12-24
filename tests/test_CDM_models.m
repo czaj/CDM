@@ -242,6 +242,21 @@ catch ME
 end
 report('full_or_zero requires its indicator',ok,detail);
 
+% a negative cost per km is an input error, like a negative distance
+ok = false; detail = '';
+try
+    Trip3 = Trip; Trip3.CostPerKm = -0.35;
+    try
+        TravelCost(Trip3,struct('TimeRule','none','Display',0));
+        detail = 'accepted a negative cost per km';
+    catch
+        ok = true; detail = 'negative Trip.CostPerKm is rejected';
+    end
+catch ME
+    detail = ME.message;
+end
+report('travel cost refuses a negative cost per km',ok,detail);
+
 %% Hurdle with NB-P counts
 % the participation block sits behind the power P, and post-estimation has to find it there
 ok = false; detail = '';
@@ -277,14 +292,16 @@ try
     B_backup = [];
     IN = struct('Xa',Xa,'Y',part.*Ytp,'Xnb',Xa(:,3),'MissingInd',zeros(n,1));
     EO = struct('NP',n,'NCT',1,'Display',0,'NB',1, ...
-        'NamesA',{{'Cons';'Travel cost';'Income'}},'NamesNB',{{'Income'}},'TC_par_index',2);
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'NamesNB',{{'Income'}}, ...
+        'NamesH',["Travel cost";"Income"],'TC_par_index',2); % NamesH as a string array on purpose
     [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rhx = CDM_hurdle(IN,Res,EO,OO);
     Rhx = CDM_post(Rhx,struct('NSim',100,'Display',0));
     Pfit = 1./(1+exp(-Xa*Rhx.Binary.bhat));
     eyOwn = Pfit.*CDM_EY(Rhx.Count.bhat,Xa,[ones(n,1),Xa(:,3)],zeros(n,0),Rhx.Count.EstimOpt);
-    ok = isequal(size(Rhx.INPUT.Xnb),[n 2]) && max(abs(Rhx.EY-eyOwn)./eyOwn) < 1e-10;
+    ok = isequal(size(Rhx.INPUT.Xnb),[n 2]) && max(abs(Rhx.EY-eyOwn)./eyOwn) < 1e-10 && ...
+        isequal(Rhx.EstimOpt.NamesZinf,{'Cons';'Travel cost';'Income'});
     detail = sprintf('E[Y] %.4f (P*E[Y|Y>0] %.4f, sample %.4f)',mean(Rhx.EY),mean(eyOwn),mean(IN.Y));
 catch ME
     detail = ME.message;

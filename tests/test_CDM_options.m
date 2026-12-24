@@ -488,6 +488,147 @@ end
 report('A9','Display = 0 prints nothing, optimizer included',ok,false,detail);
 
 
+%% A10 - INPUT.Xzinf left over from an earlier model while Zinf = 0
+% It is not part of the model: no parameters, no block in the output, and starting
+% values of the right length are accepted.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    INPUT.Xzinf = unifrnd(-1,1,n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.Zinf = 0;
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    Res.POISS.b0 = [0.9;-0.5];
+    R = CDM(IN,Res,EO,quietOptim(OO));
+    ok = numel(R.bhat) == 2 && R.EstimOpt.NVarZinf == 0 && isequal(R.b0_old,[0.9;-0.5]) && ~isfield(R,'DetailsZinf');
+    detail = sprintf('%d parameters, NVarZinf %d, supplied starting values used %d', ...
+        numel(R.bhat),R.EstimOpt.NVarZinf,isequal(R.b0_old,[0.9;-0.5]));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A10','INPUT.Xzinf is ignored when Zinf = 0',ok,false,detail);
+
+
+%% A11 - option values outside their range are refused, and say which option
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'MissingInd',zeros(n,1));
+    badOpt = {'Truncated',3; 'Zinf',2; 'Censored',7.5};
+    ids = cell(1,size(badOpt,1));
+    for q = 1:size(badOpt,1)
+        EOq = struct('NP',n,'NCT',1,'Display',0);
+        EOq.(badOpt{q,1}) = badOpt{q,2};
+        try
+            runCDM(INb,max(poissrnd(Lam),1),EOq);
+            ids{q} = 'accepted';
+        catch ME
+            ids{q} = ME.identifier;
+        end
+    end
+    ok = all(strcmp(ids,'CDM:Options'));
+    detail = sprintf('Truncated = 3: %s, Zinf = 2: %s, Censored = 7.5: %s',ids{:});
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A11','invalid Truncated, Zinf and Censored are refused',ok,false,detail);
+
+
+%% A12 - names given as string arrays
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(2,2./(2+Lam)); INPUT.MissingInd = zeros(n,1);
+    INPUT.Xnb = unifrnd(-1,1,n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.NB = 1;
+    EstimOpt.NamesA = ["Cons";"Travel cost"]; EstimOpt.NamesNB = "Zvar";
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    R = CDM(IN,Res,EO,quietOptim(OO));
+    labels = R.R_out(:,1);
+    labels = labels(cellfun(@ischar,labels));
+    want = {'Cons','Travel cost','Zvar'};
+    ok = all(ismember(want,labels)) && R.EstimOpt.TC_par_index == 2;
+    detail = sprintf('%d of 3 names in the table, travel cost found by name %d', ...
+        sum(ismember(want,labels)),R.EstimOpt.TC_par_index == 2);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A12','names as string arrays',ok,false,detail);
+
+
+%% A13 - observation-level weights that differ within a respondent
+% Weights are kept per respondent; the first row's weight used to be taken silently.
+ok = true; detail = '';
+try
+    INw = struct('Xa',Xa,'Y',poissrnd(Lam),'W',unifrnd(0.5,1.5,n,1));
+    idW = '';
+    try
+        DataCleanCDM(INw,struct('NP',n/2,'NCT',2,'Display',0));
+    catch ME
+        idW = ME.identifier;
+    end
+    INw.W = repelem(unifrnd(0.5,1.5,n/2,1),2); % the same weight on both rows of a respondent
+    INw2 = DataCleanCDM(INw,struct('NP',n/2,'NCT',2,'Display',0));
+    ok = strcmp(idW,'CDM:Weights') && numel(INw2.W) == n/2;
+    detail = sprintf('weights varying within respondents: %s; repeated weights kept per respondent %d', ...
+        idW,numel(INw2.W) == n/2);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A13','weights that differ within a respondent are refused',ok,false,detail);
+
+
+%% A14 - a collinearity warning that quotes a variable name with a percent sign
+ok = true; detail = '';
+try
+    INc = struct('Xa',[Xa,Xa(:,2)+1e-3*randn(n,1)],'Y',poissrnd(Lam));
+    EOc = struct('Display',1,'TC_par_index',2,'NamesA',{{'Cons';'100% cost';'Copy'}});
+    txt = evalc('CDM_checkdesign(INc,EOc);');
+    ok = contains(txt,'(100% cost)') && contains(txt,'inflation factor');
+    detail = sprintf('%d characters of warnings, name printed intact %d',numel(txt),contains(txt,'(100% cost)'));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A14','warning text survives a % in a variable name',ok,false,detail);
+
+
+%% A15 - a fit that stops away from the maximum is flagged
+% From a poor starting point fminunc meets its relative gradient tolerance at once and
+% reports success. Either the estimates reach the maximum, or CDM has to say so.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    warnState = warning('error','CDM:NotConverged');
+    flaggedGood = false; flaggedBad = false; llBad = NaN;
+    try
+        Rgood = CDM(IN,Res,EO,quietOptim(OO));
+    catch ME
+        flaggedGood = strcmp(ME.identifier,'CDM:NotConverged');
+        if ~flaggedGood, warning(warnState); rethrow(ME); end
+    end
+    B_backup = [];
+    Res.POISS.b0 = [6;6];
+    try
+        Rbad = CDM(IN,Res,EO,quietOptim(OO));
+        llBad = Rbad.LL;
+    catch ME
+        flaggedBad = strcmp(ME.identifier,'CDM:NotConverged');
+        if ~flaggedBad, warning(warnState); rethrow(ME); end
+    end
+    warning(warnState);
+    ok = ~flaggedGood && (flaggedBad || abs(llBad-Rgood.LL) < 1e-3);
+    detail = sprintf('default start flagged %d; start [6 6]: flagged %d, LL %.4g (maximum %.4f)',flaggedGood,flaggedBad,llBad,Rgood.LL);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A15','stopping away from the maximum raises CDM:NotConverged',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
