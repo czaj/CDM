@@ -45,6 +45,8 @@ addpath('...\CDM')
 addpath(genpath('...\Tools'))
 ```
 
+MATLAB's Optimization Toolbox and Statistics and Machine Learning Toolbox are required (the optimizers; `normcdf`, `quantile`, `chi2cdf` in the tables, in `CDM_post` and in `CDM_compare`). The hybrid model needs the Optimization Toolbox only.
+
 `CDM_demo.m` walks through the whole family of models on simulated data and is the fastest way to see what the package does.
 
 A minimal session looks like this:

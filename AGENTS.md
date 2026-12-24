@@ -59,6 +59,7 @@ After you estimate a model for the user, always tell the user where the results 
 - Starting values: `Results.<tag>.b0 = [...]` before the call (same tag as above). Equality restrictions: `EstimOpt.BActive` with 0 for a parameter held at its starting value.
 - `Truncated = 1` or `2` needs a sample without zeros; `Zinf = 1` cannot be combined with truncation - use `CDM_hurdle(INPUT,Results,EstimOpt,OptimOpt)` (with `Truncated = 0` in `DataCleanCDM`, the data contain the zeros).
 - A Negative Binomial model on data without overdispersion ends with a very negative `ln alpha` without a standard error and the Poisson log-likelihood. Report the Poisson model then; `CDM_compare(Results.POISS,Results.NB)` is the test.
+- A standard error that is `NaN`, or a message that the Hessian is "rank deficient or ill-conditioned", means the Hessian was not positive definite. Do not quote the other standard errors of that model either (they come from a generalized inverse and can be wrong); find the cause - the Poisson boundary, collinear columns, an unidentified parameter - and tell the user.
 - Set `EstimOpt.TC_par_index` explicitly. Without it the travel cost column is guessed from `NamesA` (cost, koszt, price, fee), and consumer surplus is `-1/beta` of that column.
 - `CDM_hybrid` takes raw matrices: do not pass them through `DataCleanCDM`. Read `HYBRID.md` first; its tables withhold standard errors until the quadrature has been checked.
 - Do not change the Tools repository from here; report problems in it separately.
