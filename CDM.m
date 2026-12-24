@@ -427,6 +427,17 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     OptimOpt.Hessian = 'off';
 end
 
+if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')
+    % The Hessian retained from optimization is a finite difference of the gradient
+    % the optimizer is given. With a numerical gradient that is a difference of
+    % differences - standard errors 35% too small, one of them NaN, in a plain NB2
+    % example. Differentiate the log-likelihood itself instead.
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: Numerical gradient (EstimOpt.NumGrad = 1) - the Hessian retained from optimization is too inaccurate for standard errors, using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
+    end
+    EstimOpt.HessEstFix = 3;
+end
+
 if EstimOpt.Display == 1
     fprintf('\n')
     cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
