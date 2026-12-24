@@ -693,6 +693,24 @@ end
 report('A18','no NaN or Inf reaches the optimizer',ok,false,detail);
 
 
+%% A25 - consumer surplus of a travel cost coefficient that is held fixed
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.TC_par_index = 2; EstimOpt.BActive = [1 0];
+    B_backup = [];
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    Res.POISS.b0 = [1;-0.5];
+    R = CDM(IN,Res,EO,quietOptim(OO));
+    ok = R.DetailsCS(1) == 2 && all(isnan(R.DetailsCS([3 4])));
+    detail = sprintf('CS %g, s.e. %g, p-value %g',R.DetailsCS([1 3 4]));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A25','no s.e. for the surplus of a fixed coefficient',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

@@ -722,6 +722,9 @@ end
 if TC_par_index > 0 && TC_par_index <= EstimOpt.NVarA
     Results.DetailsCS = zeros(1,4);
     Results.DetailsCS(:,[1 3 4]) = [-1/Results.DetailsA(TC_par_index,1), sqrt(Results.ihess(TC_par_index,TC_par_index)*((-1./Results.DetailsA(TC_par_index,1))^4)), pv(-1/Results.DetailsA(TC_par_index,1), sqrt(Results.ihess(TC_par_index,TC_par_index)*((-1./Results.DetailsA(TC_par_index,1))^4)))];
+    if isnan(Results.std(TC_par_index)) % held fixed (BActive), or without a standard error
+        Results.DetailsCS([3 4]) = NaN;
+    end
 end
 
 

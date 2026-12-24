@@ -433,6 +433,25 @@ catch ME
 end
 report('hurdle with NCT > 1 and respondent weights',ok,detail);
 
+%% Hurdle with a parameter held fixed
+% it is not estimated: not counted in k (AIC, BIC) and without a standard error
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh);
+    EO = struct('NP',n,'NCT',1,'Display',0,'BActive',[1;1;0], ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Res.POISS.b0 = [1.7;-0.04;0.25];
+    Rfix = CDM_hurdle(IN,Res,EO,OO);
+    ok = Rfix.bhat(3) == 0.25 && Rfix.stats(9) == 5 && isequal(find(isnan(Rfix.std)),3) && isnan(Rfix.R(3,3));
+    detail = sprintf('k = %d, s.e. %s',Rfix.stats(9),mat2str(Rfix.std',3));
+catch ME
+    detail = ME.message;
+end
+report('hurdle with a parameter held fixed: k and standard errors',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0

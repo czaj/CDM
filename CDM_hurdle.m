@@ -217,7 +217,7 @@ kCount = numel(Results.Count.bhat);
 Results.ihess = zeros(kCount+NVarH);
 Results.ihess(1:kCount,1:kCount) = Results.Count.ihess;
 Results.ihess(kCount+1:end,kCount+1:end) = Results.Binary.ihess; % block diagonal by construction
-Results.std = sqrt(diag(Results.ihess));
+Results.std = [Results.Count.std; Results.Binary.std]; % NaN for a parameter held fixed (BActive) or without one
 Results.R = [Results.bhat,Results.std,pv(Results.bhat,Results.std)];
 
 Results.LL = Results.Binary.LL + Results.Count.LL;
@@ -238,7 +238,7 @@ EstimOpt.NVarA = NVarA;
 EstimOpt.NVarNB = NVarNB;
 EstimOpt.NVarZinf = NVarH;
 EstimOpt.NObs = n;
-EstimOpt.Params = kCount + NVarH;
+EstimOpt.Params = Results.Count.EstimOpt.Params + NVarH; % parameters held fixed (BActive) are not counted
 EstimOpt.probit = useProbit;
 EstimOpt.NamesA = Results.Count.EstimOpt.NamesA;
 EstimOpt.NamesNB = Results.Count.EstimOpt.NamesNB;
