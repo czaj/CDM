@@ -165,6 +165,25 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     warning(warnState);
 end
 
+% The trips part is estimated through CDM, which would save its table under the name of
+% the plain model - POISS_results_<project>.xlsx, over the workbook of a Poisson model
+% of the same project. It gets a name of its own, unless the user has chosen one.
+if ~isfield(EstimOpt2,'OutputFilePrefix') || isempty(EstimOpt2.OutputFilePrefix)
+    countTag = 'POISS';
+    if isfield(EstimOpt2,'NB') && isequal(EstimOpt2.NB,1)
+        countTag = 'NB';
+        if isfield(EstimOpt2,'NBtype') && isequal(EstimOpt2.NBtype,1)
+            countTag = 'NB1';
+        elseif isfield(EstimOpt2,'NBtype') && isequal(EstimOpt2.NBtype,3)
+            countTag = 'NBP';
+        end
+    end
+    EstimOpt2.OutputFilePrefix = ['HURDLE_',countTag,'_results'];
+    if isfield(EstimOpt2,'ProjectName') && ~isempty(EstimOpt2.ProjectName)
+        EstimOpt2.OutputFilePrefix = [EstimOpt2.OutputFilePrefix,'_',char(string(EstimOpt2.ProjectName))];
+    end
+end
+
 Results.Count = CDM(INPUT2,Results_old2,EstimOpt2,OptimOpt);
 
 %% Assemble, in the shape of a CDM result
