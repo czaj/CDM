@@ -2,7 +2,8 @@
 %
 % Everything runs on simulated data with known parameters, so you can compare
 % the estimates against the values used to generate the data. Run it section by
-% section (ctrl+enter) rather than all at once.
+% section (ctrl+enter) to follow it; run at once it takes about 15 seconds and leaves
+% one results workbook per model in the output folder.
 %
 % Requires the Tools repository (https://github.com/czaj/Tools) on the path.
 %
@@ -76,6 +77,7 @@ INPUT.Y = nbinrnd(theta_i,theta_i./(theta_i+Lam));
 INPUT.Xnb = INPUT.Xa(:,3);
 EstimOpt.NB = 1;
 EstimOpt.NamesNB = {'Income'};
+EstimOpt.ProjectName = 'demo_overdispersion'; % a file name of its own - the workbooks carry the family and the project only
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
@@ -83,6 +85,7 @@ Results.NB_Xnb = CDM(INPUT,Results,EstimOpt,OptimOpt);
 
 INPUT = rmfield(INPUT,'Xnb');
 EstimOpt = rmfield(EstimOpt,'NamesNB');
+EstimOpt.ProjectName = 'demo';
 
 
 %% Negative Binomial 1
@@ -137,6 +140,7 @@ end
 INPUT.Y = Y;
 EstimOpt.NB = 0;
 EstimOpt.Truncated = 1;
+EstimOpt.ProjectName = 'demo_truncated';
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
@@ -150,6 +154,7 @@ Results.ZTP = CDM(INPUT,Results,EstimOpt,OptimOpt);
 B_backup = [];
 INPUT.Y = poissrnd(Lam) + 1;
 EstimOpt.Truncated = 2;
+EstimOpt.ProjectName = 'demo_stratified';
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
@@ -165,12 +170,14 @@ EstimOpt.Truncated = 0;
 B_backup = [];
 INPUT.Y = poissrnd(Lam);
 EstimOpt.Censored = 10;
+EstimOpt.ProjectName = 'demo_censored';
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
 Results.POISS_cens = CDM(INPUT,Results,EstimOpt,OptimOpt);
 
 EstimOpt.Censored = 0;
+EstimOpt.ProjectName = 'demo';
 
 
 %% Zero-inflated Poisson
@@ -217,6 +224,7 @@ B_backup = [];
 INPUT.Y = poissrnd(Lam);
 INPUT.W = unifrnd(0.5,1.5,n,1);
 EstimOpt.NB = 0;
+EstimOpt.ProjectName = 'demo_weighted';
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
@@ -240,6 +248,7 @@ INPUT.Y = part.*Ytr;
 EstimOpt.NB = 0;
 EstimOpt.Truncated = 0;
 EstimOpt.NamesH = {'Travel cost';'Income'};
+EstimOpt.ProjectName = 'demo_hurdle';
 
 [INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
 Results.CDM0 = Res0.CDM0; % keep the accumulated models, take only the null model
@@ -281,6 +290,7 @@ Yc = nbinrnd(thc,thc./(thc+Lam)).*binornd(1,1-qc);
 
 INPUTc = struct('Xa',INPUT.Xa,'Y',Yc,'MissingInd',zeros(n,1));
 EstimOptC = EstimOpt;
+EstimOptC.ProjectName = 'demo_compare';
 EstimOptC.NB = 0; EstimOptC.Zinf = 0;
 [INc,Res0,EstimOptC,OptimOptC] = DataCleanCDM(INPUTc,EstimOptC);
 Cmp.CDM0 = Res0.CDM0;
