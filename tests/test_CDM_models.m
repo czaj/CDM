@@ -367,6 +367,31 @@ if ok
 end
 report('censored Poisson with an outlier at the censoring point',ok,detail);
 
+%% Right censoring at 365 trips
+% P(Y >= 365) underflows at any starting value of this Poisson model; its logarithm does
+% not. The estimation used to stop at the start, or with RealMin = 1 to run without the
+% respondent, whose log-likelihood was then a constant.
+ok = false; detail = '';
+try
+    Yd = poissrnd(Lam); [~,far] = max(Lam); Yd(far) = 365;
+    [Rd,errd] = fitCDM(Yd,struct('Censored',365));
+    [Rd1,errd1] = fitCDM(Yd,struct('Censored',365,'RealMin',1));
+    if isempty(errd) && isempty(errd1)
+        k = 365:1500; lamFar = exp(Xa(far,:)*Rd.bhat);
+        logf = k*log(lamFar)-lamFar-gammaln(k+1); m = max(logf);
+        llOwn = sum(Yd([1:far-1,far+1:n]).*(Xa([1:far-1,far+1:n],:)*Rd.bhat)-exp(Xa([1:far-1,far+1:n],:)*Rd.bhat)- ...
+            gammaln(Yd([1:far-1,far+1:n])+1)) + m+log(sum(exp(logf-m)));
+        ok = abs(Rd.LL-llOwn) < 1e-6 && Rd.diagnostics.MaxNewtonStepSE < 0.01 && isequal(Rd.bhat,Rd1.bhat);
+        detail = sprintf('LL %.4f (own %.4f), log P(Y>=365) of the respondent %.0f, Newton step %.1e s.e.', ...
+            Rd.LL,llOwn,m+log(sum(exp(logf-m))),Rd.diagnostics.MaxNewtonStepSE);
+    else
+        detail = [errd errd1];
+    end
+catch ME
+    detail = ME.message;
+end
+report('censoring at 365 trips: probability below 1e-308',ok,detail);
+
 %% Hurdle with Negative Binomial counts, started from a stale backup
 % B_backup holds the estimates of an NB model on the full sample, zeros included - what
 % it holds after such a model was estimated with Display = 1. The optimizer's first step

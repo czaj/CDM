@@ -62,7 +62,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %   ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
 %   RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 %   NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
-%   RealMin = 0; set to 1 to guard the likelihood against underflow to zero
+%   RealMin = 0; kept for older scripts - the floor it put under the probability of the
+%     censored cell is no longer needed, LL_CDM computes it in logs where it underflows
 %   HessEstFix = 0; Options:
 % o   0 - use optimization Hessian,
 % o   1 - use jacobian-based (BHHH) Hessian,

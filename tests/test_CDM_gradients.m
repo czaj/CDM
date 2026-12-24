@@ -191,6 +191,47 @@ for NBpair = [0 2; 1 2; 1 1; 1 3]'
     end
 end
 
+%% The censored cell where its probability underflows
+% With "365 trips or more" as the censoring point P(Y >= C) is below 1e-308 for a Poisson
+% mean of 10 and less; its logarithm is an ordinary number. Value and gradient against the
+% sum over k >= C in logs.
+Ct = 365;
+XaU = [ones(4,1),[2.3;0;-3;1]]; % lambda 10, 1 and 0.05 at the censoring point
+YU = [Ct;Ct;Ct;3];              % the last row is below it
+for NBpair = [0 2; 1 2; 1 1; 1 3]'
+    for Truncated = [0 1 2]
+        EstimOpt = struct('NB',NBpair(1),'Zinf',0,'Truncated',Truncated,'Censored',Ct, ...
+            'NVarA',2,'NVarNB',NBpair(1),'NVarZinf',0,'RealMin',0,'NBtype',NBpair(2));
+        b = [0;1]; XnbU = zeros(4,0);
+        if NBpair(1) == 1
+            b = [b;log(0.05)]; XnbU = ones(4,1); %#ok<AGROW>
+            if NBpair(2) == 3, b = [b;1.4]; end %#ok<AGROW>
+        end
+        status = 'ok';
+        try
+            [fT,gT] = LL_CDM(YU,XaU,XnbU,zeros(4,0),EstimOpt,b);
+            ref = logTailReference(b,XaU(1:3,:),NBpair(1),NBpair(2),Truncated,Ct);
+            gRef = zeros(3,numel(b));
+            for j = 1:numel(b)
+                bp = b; bp(j) = bp(j)+1e-5; bm = b; bm(j) = bm(j)-1e-5;
+                gRef(:,j) = (logTailReference(bp,XaU(1:3,:),NBpair(1),NBpair(2),Truncated,Ct) - ...
+                    logTailReference(bm,XaU(1:3,:),NBpair(1),NBpair(2),Truncated,Ct))/2e-5;
+            end
+            errV = max(abs(fT(1:3)-ref)./abs(ref));
+            errG = max(max(abs(gT(1:3,:)-gRef)./max(abs(gRef),1)));
+            if ~(isreal(fT) && all(isfinite(fT)) && errV < 1e-9 && errG < tol)
+                status = 'FAIL';
+            end
+        catch ME
+            errV = NaN; errG = NaN; status = ['FAIL: ' ME.message];
+        end
+        if strcmp(status,'ok'), nPass = nPass + 1; else, nFail = nFail + 1; end
+        if verbose
+            fprintf('%-4d %-5d %-4d %13.3e %13.3e   %s\n',NBpair(1),NBpair(2),Truncated,errV,errG,status);
+        end
+    end
+end
+
 if verbose
     fprintf('\ntest_CDM_gradients: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
 end
@@ -237,5 +278,29 @@ switch Truncated
     case 0, r = -log(betainc(x,C,th));
     case 1, r = -log(betainc(x,C,th)) + log(-expm1(th.*log1p(-x)));
     case 2, r = -log(betainc(x,C-1,th+1)); % Y-1 is Negative Binomial with theta+1
+end
+end
+
+
+function r = logTailReference(b,Xa,NB,NBtype,Truncated,C)
+% logTailReference returns -log P(Y >= C) per row, summed over k >= C in logs.
+eta = Xa*b(1:2); lam = exp(eta); r = zeros(size(eta));
+k = C:C+3000;
+for i = 1:numel(eta)
+    if NB == 0
+        logf = k*eta(i) - lam(i) - gammaln(k+1); logp0 = -lam(i);
+    else
+        switch NBtype
+            case 2, th = exp(-b(3));
+            case 1, th = lam(i)*exp(-b(3));
+            case 3, th = lam(i)^(2-b(4))*exp(-b(3));
+        end
+        c = cumsum(log1p((0:k(end)-1)/th)); % log of gamma(th+k)/(gamma(th)*th^k)
+        logf = c(k) + k*eta(i) - gammaln(k+1) - (th+k)*log1p(lam(i)/th); logp0 = -th*log1p(lam(i)/th);
+    end
+    if Truncated == 2, logf = logf + log(k) - eta(i); end % size-biased
+    m = max(logf);
+    r(i) = -m - log(sum(exp(logf-m)));
+    if Truncated == 1, r(i) = r(i) + log(-expm1(logp0)); end
 end
 end

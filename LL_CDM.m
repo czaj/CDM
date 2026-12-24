@@ -80,12 +80,11 @@ if NB == 0
             fitc = fitc(:,ones(Censored,1));
             ftmp = gammainc(clam,Censored,'lower'); % = 1 - sum_{k<C} Poisson(k)
 
-            if RealMin == 0
-                f(iC) = log(ftmp);
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp);
             end
+            lnP = logTail(ftmp,cXa*ba,[],Censored,false);
+            f(iC) = lnP;
 
         elseif Truncated == 2
             %if Y< C
@@ -98,12 +97,11 @@ if NB == 0
             fitc = fitc(:,ones(Censored-1,1));
             ftmp = gammainc(clam,Censored-1,'lower'); % Y-1 is Poisson under stratification
 
-            if RealMin == 0
-                f(iC) = log(ftmp);
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp);
             end
+            lnP = logTail(ftmp,cXa*ba,[],Censored-1,false);
+            f(iC) = lnP;
 
         elseif Truncated ==1
             f(iU) = fitu.*Yu - gammaln(Yu+1) - lamu - log(-expm1(-lamu));
@@ -114,12 +112,11 @@ if NB == 0
             fitc = fitc(:,ones(Censored,1));
             ftmp = gammainc(clam,Censored,'lower');
 
-            if RealMin == 0
-                f(iC) = log(ftmp) - log(-expm1(-clam));
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp) - log(-expm1(-clam));
             end
+            lnP = logTail(ftmp,cXa*ba,[],Censored,false);
+            f(iC) = lnP - log(-expm1(-clam));
             
         end
 
@@ -198,12 +195,11 @@ elseif NB == 1
 
             ftmp = survC;
 
-            if RealMin == 0
-                f(iC) = log(ftmp);
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp);
             end
+            lnP = logTail(ftmp,cfit(:,1),cTh1,Censored,false);
+            f(iC) = lnP;
 
         elseif Truncated == 2
             %if Y< C
@@ -224,12 +220,11 @@ elseif NB == 1
                 ftmp(tailC) = betainc(cLam1(tailC)./(cTh1(tailC)+cLam1(tailC)),Censored-1,cTh1(tailC)+1);
             end
 
-            if RealMin == 0
-                f(iC) = log(ftmp);
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp);
             end
+            lnP = logTail(ftmp,cfit(:,1),cTh1,Censored,true);
+            f(iC) = lnP;
 
 
         elseif Truncated == 1
@@ -270,12 +265,11 @@ elseif NB == 1
 %             ftmp = 1 - sum( exp( gammaln(ctheta+vec)- gammaln(ctheta) - gammaln(vec+1)...
 %                 - ctheta.*cfit2 + vec .* cfit - (ctheta+vec).*log(ctheta+exp(cfit))),2);
 
-            if RealMin == 0
-                f(iC) = log(ftmp) - log(trunc_corr);
-            else
+            if RealMin ~= 0
                 ftmp = max(ftmp,realmin);
-                f(iC) = log(ftmp)  - log(trunc_corr);
             end
+            lnP = logTail(ftmp,cfit(:,1),cTh1,Censored,false);
+            f(iC) = lnP - log(trunc_corr);
 
         end
 % elseif NB==2 not coded, but is in Wiktor's code
@@ -329,7 +323,7 @@ if nargout == 2
                 % ftmp (1e15 and more where the derivative is 29). It telescopes to C*f(C).
                 tailC = ftmp < 1e-8;
                 if any(tailC)
-                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - log(ftmp(tailC)));
+                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - lnP(tailC));
                 end
 
                 g(iC,:) = gtmp.*cXa;
@@ -347,7 +341,7 @@ if nargout == 2
                 gtmp = gtmp./ftmp;
                 tailC = ftmp < 1e-8; % as above; here the sum telescopes to (C-1)*f(C-1)
                 if any(tailC)
-                    gtmp(tailC) = exp((Censored-1)*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored-1) - log(ftmp(tailC)));
+                    gtmp(tailC) = exp((Censored-1)*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored-1) - lnP(tailC));
                 end
 
                 g(iC,:) = gtmp.*cXa;
@@ -369,7 +363,7 @@ if nargout == 2
                 gtmp = gtmp./ftmp;
                 tailC = ftmp < 1e-8; % as above
                 if any(tailC)
-                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - log(ftmp(tailC)));
+                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - lnP(tailC));
                 end
                 gtmp = gtmp - truncation_correction(iC,:);
 
@@ -455,7 +449,7 @@ if nargout == 2
                 % Y=C: d log ftmp / d s = theta * sum_k P*(k)*dlnf_ds / ftmp
                 gtmp = ctheta(:,1).*sum(pk.*dlnf_ds,2)./ftmp;
                 dTheta(iC) = gtmp;
-                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,true);
+                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,lnP,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,true);
 
             else % Truncated == 0 or 1 - the censored cell mixes the plain NB masses
                 % d log ftmp / d beta = u * sum_k f(k)*(lambda-k) / ftmp
@@ -465,7 +459,7 @@ if nargout == 2
                 % d log ftmp / d s = theta * sum_k f(k)*dlnf_ds / ftmp
                 gtmp = ctheta(:,1).*sum(fk.*dlnf_ds,2)./ftmp;
                 dTheta(iC) = gtmp;
-                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,false);
+                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,lnP,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,false);
 
                 if Truncated == 1
                     % The zero-truncation correction -log(1-u^theta) has the same form
@@ -517,7 +511,7 @@ if nargout == 2
 end
 
 
-function [gC,dThetaC] = censoredTail(gC,dThetaC,ftmp,XaC,th,lam,fit,C,stratified)
+function [gC,dThetaC] = censoredTail(gC,dThetaC,ftmp,lnP,XaC,th,lam,fit,C,stratified)
 % censoredTail recomputes the derivatives of the censored cell, log P(Y >= C), of a
 % Negative Binomial model for the observations where that probability is tiny. The sums
 % over k < C used for the others are then rounding noise divided by a very small number:
@@ -528,7 +522,8 @@ function [gC,dThetaC] = censoredTail(gC,dThetaC,ftmp,XaC,th,lam,fit,C,stratified
 %               masses sum to one; the upper sum does not cancel against anything
 % gC is the derivative with respect to beta at fixed theta (times Xa), dThetaC the
 % derivative with respect to s = Xnb*gamma - the same quantities as in the main function.
-tail = find(ftmp < 1e-8 & ftmp > 0);
+% lnP is the logarithm of ftmp, see logTail.
+tail = find(ftmp < 1e-8);
 if isempty(tail)
     return
 end
@@ -540,7 +535,7 @@ for i = tail'
     else
         logNum = gammaln(C+th(i)) - gammaln(C) - gammaln(th(i)) + C*logx(i) + th(i)*log(u(i));
     end
-    gC(i,:) = exp(logNum - log(ftmp(i))).*XaC(i,:);
+    gC(i,:) = exp(logNum - lnP(i)).*XaC(i,:);
 
     nTerms = min(ceil(log(1e-20)/logx(i)) + 50,2e5); % the terms fall off like x^k
     k = C + (0:nTerms);
@@ -549,5 +544,31 @@ for i = tail'
         logf = logf + log(k) - fit(i); % P*(k) = k*f(k)/lambda
     end
     dlnf_ds = psi(th(i)+k) - psi(th(i)) + log(u(i)) + 1 - u(i) - k/(th(i)+lam(i));
-    dThetaC(i) = -th(i)*sum(exp(logf - log(ftmp(i))).*dlnf_ds);
+    dThetaC(i) = -th(i)*sum(exp(logf - lnP(i)).*dlnf_ds);
+end
+
+
+function lnP = logTail(ftmp,fit,th,C,stratified)
+% logTail is the logarithm of ftmp, the probability P(Y >= C) of the censored cell. That
+% probability underflows sooner than one might think - a Poisson mean of 10 and a censoring
+% point of 365 trips give 1e-418 - and log(0) = -Inf ended the estimation (a floor at
+% realmin, EstimOpt.RealMin = 1, left the observation without any influence instead). The
+% logarithm is then summed over k >= C in logs. th = [] stands for the Poisson.
+lnP = log(ftmp);
+for i = find(ftmp < 1e-290)'
+    if isempty(th)
+        nTerms = ceil(log(1e-20)/min(fit(i)-log(C),-1e-3)) + 50; % each term is less than lambda/C times the last
+        k = C + (0:nTerms);
+        logf = k*fit(i) - exp(fit(i)) - gammaln(k+1);
+    else
+        logSum = log(th(i)+exp(fit(i)));
+        nTerms = min(ceil(log(1e-20)/(fit(i)-logSum)) + 50,2e5); % as in censoredTail
+        k = C + (0:nTerms);
+        logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*(log(th(i))-logSum) + k*(fit(i)-logSum);
+        if stratified
+            logf = logf + log(k) - fit(i); % P*(k) = k*f(k)/lambda
+        end
+    end
+    m = max(logf);
+    lnP(i) = m + log(sum(exp(logf-m)));
 end
