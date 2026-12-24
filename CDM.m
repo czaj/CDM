@@ -335,11 +335,15 @@ else
     INPUT.W = NObs*INPUT.W/sum(INPUT.W);
 end
 if isfield(EstimOpt,'NamesA') == 0 || isempty(EstimOpt.NamesA) || length(EstimOpt.NamesA) ~= EstimOpt.NVarA
+    if EstimOpt.Display == 1
+        if isfield(EstimOpt,'NamesA') && ~isempty(EstimOpt.NamesA) % given, but not one name per column
+            cprintf(rgb('DarkOrange'), ['WARNING: EstimOpt.NamesA has ',num2str(length(EstimOpt.NamesA)),' name(s) for ',num2str(EstimOpt.NVarA),' column(s) of INPUT.Xa - numbers used instead \n'])
+        else
+            disp('Variable names (NamesA) unspecified, numbers used instead')
+        end
+    end
     EstimOpt.NamesA = (1:EstimOpt.NVarA)';
     EstimOpt.NamesA = cellstr(num2str(EstimOpt.NamesA));
-    if EstimOpt.Display == 1
-        disp('Variable names (NamesA) unspecified, numbers used instead')
-    end
 elseif size(EstimOpt.NamesA,1) ~= EstimOpt.NVarA
     EstimOpt.NamesA = EstimOpt.NamesA';
 end
