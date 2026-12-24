@@ -200,8 +200,8 @@ end
 
 function local_warn(msg)
 if exist('cprintf','file') == 2 && exist('rgb','file') == 2
-    cprintf(rgb('DarkOrange'), ['WARNING: ' msg]);
+    cprintf(rgb('DarkOrange'), '%s', ['WARNING: ' msg]); % msg is text, not a format: names may hold % or \
 else
-    fprintf(2, ['WARNING: ' msg]);
+    fprintf(2, '%s', ['WARNING: ' msg]);
 end
 end
