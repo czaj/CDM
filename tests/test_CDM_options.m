@@ -940,6 +940,63 @@ rng(streamState)
 report('A28','standard errors without overdispersion',ok,false,detail);
 
 
+%% A29 - ConstVarActive = 1: standard errors from a numerical Hessian
+% With more than one free parameter the approximation that fmincon returns is not good enough
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = [Xa,randn(n,1)*0.5]; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.BActive = [1 0 1];
+    s = zeros(3,2);
+    for con = [0 1]
+        EstimOpt.ConstVarActive = con; B_backup = [];
+        [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+        Res.POISS.b0 = [0.8;-0.5;0.1];
+        R = CDM(IN,Res,EO,quietOptim(OO));
+        s(:,con+1) = R.std;
+    end
+    ok = all(abs(s([1 3],2)./s([1 3],1)-1) < 1e-4) && all(isnan(s(2,:)));
+    detail = sprintf('s.e. [%.6f %.6f], BActive route [%.6f %.6f]',s([1 3],2),s([1 3],1));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A29','standard errors of the constrained route',ok,false,detail);
+
+
+%% A30 - the constants-only model keeps the warnings about its Hessian to itself
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(1,1./(1+Lam)); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; % a Poisson model of overdispersed counts
+    w0 = warning('on','all'); wBefore = warning; B_backup = [];
+    txt = evalc('[IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);');
+    same = isequal(wBefore,warning);
+    warning(w0);
+    ok = isempty(strtrim(txt)) && same;
+    detail = sprintf('%d characters printed, warning states as before %d',numel(strtrim(txt)),same);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A30','DataCleanCDM is quiet about the constants-only model',ok,false,detail);
+
+
+%% A31 - a wrong number of names is reported as such
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = [Xa,randn(n,1)*0.5]; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.NamesA = {'Cons';'Travel cost'};
+    B_backup = [];
+    txt = evalc('[IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt); CDM(IN,Res,EO,quietOptim(OO));');
+    ok = contains(txt,'2 name(s) for 3 column(s)') && ~contains(txt,'unspecified');
+    detail = sprintf('both counts in the message %d',contains(txt,'2 name(s) for 3 column(s)'));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A31','too few names for the columns of Xa',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
