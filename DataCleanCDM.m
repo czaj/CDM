@@ -179,13 +179,7 @@ elseif isfield(EstimOpt,'eps')
 end
 
 OptimOpt.MaxIter = 1e4;
-if EstimOpt.ConstVarActive == 1
-    % fmincon recovers from an overflowing trial point by shortening the step - unless
-    % FunValCheck turns the Inf or NaN into an error first
-    OptimOpt.FunValCheck = 'off';
-else
-    OptimOpt.FunValCheck = 'on';
-end
+OptimOpt.FunValCheck = 'on';
 OptimOpt.Diagnostics = 'off';
 OptimOpt.MaxFunEvals = 1e5*size(INPUT.Xa,2); %Maximum number of function evaluations allowed (1000)
 if EstimOpt.Display == 0

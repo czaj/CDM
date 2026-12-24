@@ -39,3 +39,21 @@ else % No gradient
     f = LLfun(b0).*W;
 end
 LL = sum(f);
+
+% A trial point the likelihood cannot represent - exp() overflowed in a line search
+% step, say - is reported as far worse than any admissible point, with a zero gradient,
+% so that the optimizer shortens its step. Handed on as NaN or Inf it stopped the
+% estimation ("Supplied function ... returned NaN ... FMINUNC cannot continue").
+unusable = ~isreal(LL) || ~isfinite(LL);
+if exist('g','var')
+    unusable = unusable || ~isreal(g) || any(~isfinite(g));
+end
+if unusable
+    LL = 1e10*numel(Y);
+    if exist('g','var')
+        g = zeros(numel(b0),1);
+    end
+    if exist('h','var')
+        h = zeros(numel(b0));
+    end
+end
