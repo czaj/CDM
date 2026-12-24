@@ -174,13 +174,20 @@ else
 end
 
 INPUT.Xzinf = Xh;
-INPUT.Xnb = Results.Count.INPUT.Xnb;
-if size(INPUT.Xnb,1) ~= n % the count part only saw participants
-    if NVarNB > 0
-        INPUT.Xnb = ones(n,1);
-    else
-        INPUT.Xnb = zeros(n,0);
-    end
+XnbCount = Results.Count.INPUT.Xnb; % constant first; the count part only saw participants
+if size(XnbCount,1) == n
+    INPUT.Xnb = XnbCount;
+elseif NVarNB > 1
+    % Covariates of overdispersion: CDM_post and CDM_EY evaluate the count part for
+    % every respondent, so they need the same columns for the whole sample. CDM
+    % dropped the columns that are constant among the participants, hence 'keep'.
+    XnbAll = INPUT.Xnb;
+    XnbAll(:,all(XnbAll(keep,:) == XnbAll(find(keep,1),:),1)) = [];
+    INPUT.Xnb = [ones(n,1),XnbAll];
+elseif NVarNB > 0
+    INPUT.Xnb = ones(n,1);
+else
+    INPUT.Xnb = zeros(n,0);
 end
 INPUT.W = W;
 

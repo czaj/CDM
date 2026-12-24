@@ -255,6 +255,28 @@ catch ME
 end
 report('hurdle with NB-P counts: post-estimation',ok,detail);
 
+%% Hurdle with covariates of overdispersion
+% post-estimation needs the overdispersion covariates of every respondent, not only
+% of the participants the count part was estimated on
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',part.*Ytp,'Xnb',Xa(:,3),'MissingInd',zeros(n,1));
+    EO = struct('NP',n,'NCT',1,'Display',0,'NB',1, ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'NamesNB',{{'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rhx = CDM_hurdle(IN,Res,EO,OO);
+    Rhx = CDM_post(Rhx,struct('NSim',100,'Display',0));
+    Pfit = 1./(1+exp(-Xa*Rhx.Binary.bhat));
+    eyOwn = Pfit.*CDM_EY(Rhx.Count.bhat,Xa,[ones(n,1),Xa(:,3)],zeros(n,0),Rhx.Count.EstimOpt);
+    ok = isequal(size(Rhx.INPUT.Xnb),[n 2]) && max(abs(Rhx.EY-eyOwn)./eyOwn) < 1e-10;
+    detail = sprintf('E[Y] %.4f (P*E[Y|Y>0] %.4f, sample %.4f)',mean(Rhx.EY),mean(eyOwn),mean(IN.Y));
+catch ME
+    detail = ME.message;
+end
+report('hurdle with covariates of overdispersion: post-estimation',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0
