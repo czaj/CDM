@@ -34,6 +34,7 @@ if EstimOpt.NB == 1
         powerTheta = 0;
     end
     theta = exp(powerTheta*log(Lam) - Xnb*b(NVarA+1:NVarA+EstimOpt.NVarNB));
+    theta = min(theta,realmax); % the Poisson limit: Inf would give Inf*0 below
 else
     theta = [];
 end

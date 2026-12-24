@@ -131,13 +131,21 @@ elseif NB == 1
     % Next to the Poisson boundary the terms of order theta*log(theta) below cancel
     % into rounding noise: at ln(alpha) = -30 the log-likelihood of a sample is off by
     % tens of units, below -37 it is exactly 0 with a zero gradient (a false optimum
-    % that beats every real one) and below -709 it is NaN. Above theta = exp(17) the
-    % Negative Binomial is the Poisson to more digits than these formulas resolve, so
-    % theta is held there: the likelihood stays at its Poisson limit, and the capped
-    % observations stop moving with the dispersion parameters (dTheta = 0 below).
-    thetaCapped = fit2 < -17;
-    fit2(thetaCapped) = -17;
+    % that beats every real one) and below -709 it is NaN. Two measures against that:
+    % - above theta = exp(16) theta is held there: the likelihood stays at its Poisson
+    %   limit, and the capped observations stop moving with the dispersion parameters
+    %   (dTheta = 0 below). Not higher: betainc, which gives the censored cell, switches
+    %   to an approximation once the sum of its parameters exceeds 1e7 (exp(16) = 8.9e6),
+    %   and in the tail that is off by several log units;
+    % - from thetaLarge on the probabilities and their derivatives come from nbLargeTheta,
+    %   where nothing cancels. Noise of the order 1e-8 in the gradient is harmless to the
+    %   estimates, but the Hessian, a finite difference of the gradient, divides it by the
+    %   step of 1e-8: the standard errors of a model without overdispersion were noise,
+    %   those of beta included.
+    thetaCapped = fit2 < -16;
+    fit2(thetaCapped) = -16;
     theta = exp(-fit2);
+    large = iU & theta > thetaLarge;
 
     if Censored ==0
         if Truncated == 0
@@ -214,10 +222,13 @@ elseif NB == 1
             % Far in the upper tail this difference is rounding noise: it bottoms out near
             % 1e-16 (a log of -36 where -48 or -100 is right) or falls to zero. Y-1 is
             % Negative Binomial with theta+1 and the same success probability, so the tail
-            % is an incomplete beta here as well.
-            tailC = ftmp < 1e-8;
-            if any(tailC) && Censored > 1
-                ftmp(tailC) = betainc(cLam1(tailC)./(cTh1(tailC)+cLam1(tailC)),Censored-1,cTh1(tailC)+1);
+            % is an incomplete beta here as well. For a large theta the terms of the sum themselves
+            % carry noise of the order 1e-8, which would pass for a probability of that size,
+            % so the incomplete beta is used throughout.
+            if Censored > 1
+                survS = betainc(xC,Censored-1,cTh1+1);
+                tailC = survS < 1e-8 | cTh1 > thetaLarge;
+                ftmp(tailC) = survS(tailC);
             end
 
             if RealMin ~= 0
@@ -273,6 +284,15 @@ elseif NB == 1
 
         end
 % elseif NB==2 not coded, but is in Wiktor's code
+    end
+
+    if any(large) % the uncensored observations once more, see above
+        f(large) = nbLargeTheta(Y(large),fit(large),theta(large));
+        if Truncated == 1
+            f(large) = f(large) - log(-expm1(-theta(large).*log1p(exp(fit(large))./theta(large))));
+        elseif Truncated == 2
+            f(large) = f(large) + log(Y(large)) - fit(large);
+        end
     end
     
 end
@@ -384,6 +404,10 @@ if nargout == 2
             % The gamma-gradient is dnb.*Xnb because d(log theta)/d(gamma) = -Xnb;
             % under NB1 the same channel is open to beta, where d(log theta)/d(beta) = Xa.
             dnb  = theta.*(-psi(theta+Y) + psi(theta)-1 + fit2 + log(theta+Lam) + (theta+Y)./(theta+Lam));
+            if any(large)
+                [~,dLarge] = nbLargeTheta(Y(large),fit(large),theta(large));
+                dnb(large) = -dLarge;
+            end
 
             if Truncated == 2
                 g = g - Xa;
@@ -419,6 +443,12 @@ if nargout == 2
             % d log f(k) / d beta = u*(k-lambda)                  (times Xa)
             % d log f(k) / d s    = -theta*dlnf_ds, s = Xnb*gamma (times Xnb)
             dlnf_ds = psi(ctheta+vec) - psi(ctheta) + log(u) + 1 - u - vec./(ctheta+clam);
+            largeC = ctheta(:,1) > thetaLarge;
+            if any(largeC)
+                [lnfk,dLarge] = nbLargeTheta(vec(largeC,:),cfit(largeC,:),ctheta(largeC,:));
+                fk(largeC,:) = exp(lnfk);
+                dlnf_ds(largeC,:) = dLarge./ctheta(largeC,:);
+            end
 
             % Y<C
             g = zeros(length(Y),EstimOpt.NVarA);
@@ -430,6 +460,10 @@ if nargout == 2
                 +log(theta(iU)+Lam(iU))+ (theta(iU)+Y(iU))./(theta(iU)+Lam(iU));
             dTheta = zeros(length(Y),1);
             dTheta(iU) = theta(iU).*gnb_tmp;
+            if any(large)
+                [~,dLarge] = nbLargeTheta(Y(large),fit(large),theta(large));
+                dTheta(large) = -dLarge;
+            end
                 
             if Truncated == 2
                 % Endogenous stratification (on-site sample): the censored cell mixes
@@ -530,21 +564,22 @@ end
 u = th./(th+lam);
 logx = fit - log(th+lam); % log of lambda/(theta+lambda)
 for i = tail'
-    if stratified
-        logNum = gammaln(C+th(i)) - gammaln(C-1) - gammaln(th(i)+1) + (C-1)*logx(i) + (th(i)+1)*log(u(i));
-    else
-        logNum = gammaln(C+th(i)) - gammaln(C) - gammaln(th(i)) + C*logx(i) + th(i)*log(u(i));
-    end
-    gC(i,:) = exp(logNum - lnP(i)).*XaC(i,:);
-
-    nTerms = min(ceil(log(1e-20)/logx(i)) + 50,2e5); % the terms fall off like x^k
+    logr = logx(i) + max(0,log((th(i)+C)/(C+1))); % the terms fall off like x^k, for a large theta more slowly at first
+    nTerms = min(ceil(log(1e-20)/min(logr,-1e-4)) + 50,2e5);
     k = C + (0:nTerms);
-    logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*log(u(i)) + k*logx(i);
+    if th(i) > thetaLarge
+        [logf,dlnf] = nbLargeTheta(k,fit(i),th(i));
+    else
+        logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*log(u(i)) + k*logx(i);
+        dlnf = th(i)*(psi(th(i)+k) - psi(th(i)) + log(u(i)) + 1 - u(i) - k/(th(i)+lam(i)));
+    end
+    logNum = logf(1) + log(C); % C*f(C)
     if stratified
         logf = logf + log(k) - fit(i); % P*(k) = k*f(k)/lambda
+        logNum = logNum + log(C-1) - fit(i);
     end
-    dlnf_ds = psi(th(i)+k) - psi(th(i)) + log(u(i)) + 1 - u(i) - k/(th(i)+lam(i));
-    dThetaC(i) = -th(i)*sum(exp(logf - lnP(i)).*dlnf_ds);
+    gC(i,:) = exp(logNum - lnP(i)).*XaC(i,:);
+    dThetaC(i) = -sum(exp(logf - lnP(i)).*dlnf);
 end
 
 
@@ -562,9 +597,14 @@ for i = find(ftmp < 1e-290)'
         logf = k*fit(i) - exp(fit(i)) - gammaln(k+1);
     else
         logSum = log(th(i)+exp(fit(i)));
-        nTerms = min(ceil(log(1e-20)/(fit(i)-logSum)) + 50,2e5); % as in censoredTail
+        logr = fit(i) - logSum + max(0,log((th(i)+C)/(C+1))); % as in censoredTail
+        nTerms = min(ceil(log(1e-20)/min(logr,-1e-4)) + 50,2e5);
         k = C + (0:nTerms);
-        logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*(log(th(i))-logSum) + k*(fit(i)-logSum);
+        if th(i) > thetaLarge
+            logf = nbLargeTheta(k,fit(i),th(i));
+        else
+            logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*(log(th(i))-logSum) + k*(fit(i)-logSum);
+        end
         if stratified
             logf = logf + log(k) - fit(i); % P*(k) = k*f(k)/lambda
         end
@@ -572,3 +612,23 @@ for i = find(ftmp < 1e-290)'
     m = max(logf);
     lnP(i) = m + log(sum(exp(logf-m)));
 end
+
+
+function [lnf,dlnf] = nbLargeTheta(k,fit,theta)
+% nbLargeTheta is the logarithm of the Negative Binomial probability of k at a large theta,
+% and its derivative with respect to log(theta). The terms of order theta*log(theta) are
+% taken out by hand, with Stirling's series for ln(gamma) and psi (the first term left out is
+% of the order k/theta^4); what remains is the Poisson probability and
+% corrections of the order k^2/theta.
+r = exp(fit)./theta;
+lnf = (theta+k-0.5).*log1p(k./theta) - k - k./(12*theta.*(theta+k)) - gammaln(k+1) + k.*fit - (theta+k).*log1p(r);
+if nargout > 1
+    dPsi = log1p(k./theta) + k./(2*theta.*(theta+k)) + k.*(2*theta+k)./(12*theta.^2.*(theta+k).^2); % psi(theta+k) - psi(theta)
+    dlnf = theta.*(dPsi - log1p(r) + (exp(fit)-k)./(theta+exp(fit)));
+end
+
+
+function t = thetaLarge
+% thetaLarge is the theta from which on the main function and the tail functions use
+% nbLargeTheta. The two forms agree there to 1e-11.
+t = 1e4;

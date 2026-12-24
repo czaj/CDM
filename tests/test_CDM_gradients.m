@@ -232,6 +232,42 @@ for NBpair = [0 2; 1 2; 1 1; 1 3]'
     end
 end
 
+%% The Negative Binomial at a large theta
+% Next to the Poisson boundary terms of the order theta*log(theta) cancel. The rounding
+% errors are small, but the Hessian, a finite difference of the gradient, divides them by
+% 1e-8. Reference without that cancellation: gamma(theta+k)/gamma(theta)/theta^k is the
+% product of 1+j/theta over j < k, psi(theta+k)-psi(theta) the sum of 1/(theta+j).
+th = exp(14.9); k = (0:40)'; j = (0:39)';
+lnRatio = [0;cumsum(log1p(j/th))]; dPsi = [0;cumsum(1./(th+j))];
+for Truncated = [0 1 2]
+    status = 'ok'; errV = 0; errG = 0;
+    EstimOpt = struct('NB',1,'Zinf',0,'Truncated',Truncated,'Censored',0, ...
+        'NVarA',1,'NVarNB',1,'NVarZinf',0,'RealMin',0,'NBtype',2);
+    for lam = [0.05 1 10]
+        use = k > 0 | Truncated == 0; y = k(use); m = numel(y);
+        ref = lnRatio(use) - gammaln(y+1) + y*log(lam) - (th+y)*log1p(lam/th);
+        gRef = th*(dPsi(use) - log1p(lam/th) + (lam-y)/(th+lam)); % with respect to ln(theta) = -ln(alpha)
+        if Truncated == 1
+            p0 = exp(-th*log1p(lam/th));
+            ref = ref - log(1-p0);
+            gRef = gRef + p0/(1-p0)*th*(lam/(th+lam) - log1p(lam/th));
+        elseif Truncated == 2
+            ref = ref + log(y) - log(lam);
+        end
+        try
+            [fT,gT] = LL_CDM(y,ones(m,1),ones(m,1),zeros(m,0),EstimOpt,[log(lam);-log(th)]);
+            errV = max([errV;abs(-fT-ref)]); errG = max([errG;abs(gT(:,2)-gRef)]);
+        catch ME
+            status = ['FAIL: ' ME.message];
+        end
+    end
+    if ~(errV < 1e-11 && errG < 1e-11), status = 'FAIL'; end
+    if strcmp(status,'ok'), nPass = nPass + 1; else, nFail = nFail + 1; end
+    if verbose
+        fprintf('%-4d %-5d %-4d %13.3e %13.3e   %s\n',1,2,Truncated,errV,errG,status);
+    end
+end
+
 if verbose
     fprintf('\ntest_CDM_gradients: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
 end

@@ -869,6 +869,37 @@ end
 report('A26','a call without the optimizer options says so',ok,false,detail);
 
 
+%% A27 - a censored cell in the upper tail at the Poisson boundary
+% betainc switches to an approximation when the sum of its parameters exceeds 1e7: with
+% theta between 1e7 and exp(17) the log-probability of 60 or more trips at a mean of 10 was
+% off by 2.9, that of 365 or more at a mean of 31 by 49, with a zero gradient.
+ok = true; detail = '';
+try
+    worstV = 0; worstG = 0;
+    for cell27 = {[60 10],[365 31]}
+        C27 = cell27{1}(1); X27 = [1,log(cell27{1}(2));1,0]; Y27 = [C27;1]; b27 = [0;1]; % the first row is the cell
+        for Truncated = [0 1 2]
+            Ep = struct('NB',0,'Zinf',0,'Truncated',Truncated,'Censored',C27, ...
+                'NVarA',2,'NVarNB',0,'NVarZinf',0,'RealMin',0);
+            [fP,gP] = LL_CDM(Y27,X27,zeros(2,0),zeros(2,0),Ep,b27);
+            for NBtype = [2 1 3]
+                En = Ep; En.NB = 1; En.NBtype = NBtype; En.NVarNB = 1;
+                for la = [-15.5 -16.2 -16.8 -18 -40]
+                    b = [b27;la]; if NBtype == 3, b = [b;1.5]; end %#ok<AGROW>
+                    [f,g] = LL_CDM(Y27,X27,ones(2,1),zeros(2,0),En,b);
+                    worstV = max(worstV,abs(f(1)-fP(1))); worstG = max(worstG,max(abs(g(1,1:2)-gP(1,:))));
+                end
+            end
+        end
+    end
+    ok = worstV < 0.05 && worstG < 0.05;
+    detail = sprintf('largest distance from the Poisson: log-probability %.2g, gradient %.2g',worstV,worstG);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A27','censored cell of the NB at the Poisson boundary',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

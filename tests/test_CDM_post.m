@@ -95,6 +95,11 @@ Ep0 = lamSmall/(-expm1(-lamSmall));
 report('E[Y|Y>0] zero-truncated NB at the Poisson boundary',abs(Eb-Ep0)/Ep0 < 1e-8, ...
     sprintf('formula %.10f vs Poisson limit %.10f',Eb,Ep0));
 
+% also where alpha itself is zero in double precision (theta = Inf)
+Ez0 = CDM_EY([0;-800],Xa1,Xnb1,zeros(1,0),En1);
+report('E[Y|Y>0] zero-truncated NB at ln(alpha) = -800',abs(Ez0-1/(-expm1(-1))) < 1e-12, ...
+    sprintf('formula %.10f vs Poisson limit %.10f',Ez0,1/(-expm1(-1))));
+
 %% Consumer surplus recovered on simulated data
 rng(777)
 n = 4000;
