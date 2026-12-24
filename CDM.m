@@ -95,6 +95,11 @@ Results.stats = [];
 if nargin<3
     error('Too few input arguments for CDM(INPUT,EstimOpt,OptimOpt)')
 end
+if nargin == 3 % CDM(INPUT,EstimOpt,OptimOpt) - no earlier results
+    OptimOpt = EstimOpt;
+    EstimOpt = Results_old;
+    Results_old = [];
+end
 %how the output is presented
 format shortG;
 format compact;
