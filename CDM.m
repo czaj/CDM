@@ -614,6 +614,18 @@ end
 [Results.diagnostics,DiagnosticsTail] = dceHessDiagnostics(Results,EstimOpt,INPUT.W,ModelTag, ...
     @(B) LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),EstimOpt.RobustStd == 1);
 
+% The optimizer's own stopping rules are relative - to the first gradient it saw, to the
+% size of the parameters - so it can report success away from the maximum: with a
+% covariate in thousands of units (coefficient of the order 1e-4), or from a poor
+% starting point. The Newton step measured in standard errors is an absolute check.
+if isstruct(Results.diagnostics) && isfield(Results.diagnostics,'MaxNewtonStepSE') && ...
+        isfinite(Results.diagnostics.MaxNewtonStepSE) && Results.diagnostics.MaxNewtonStepSE > 0.1
+    warning('CDM:NotConverged',['%s: the reported estimates are not at the maximum of the log-likelihood - ', ...
+        'a Newton step would still move a parameter by %.2g standard errors (largest absolute gradient %.3g, exit flag %d). ', ...
+        'Bring the explanatory variables to a similar order of magnitude, or supply better starting values, and estimate again.'], ...
+        ModelTag,Results.diagnostics.MaxNewtonStepSE,Results.diagnostics.MaxAbsGradient,Results.exitf);
+end
+
 
 if EstimOpt.RobustStd == 1
     if EstimOpt.NumGrad == 0
