@@ -131,6 +131,15 @@ elseif NB == 1
     % fit2 is -log(theta) throughout, which is what lets all three
     % parameterisations share every branch below.
     fit2 = Xnb*b(NVarA+1:NVarA+NVarNB) - powerTheta*fit;
+    % Next to the Poisson boundary the terms of order theta*log(theta) below cancel
+    % into rounding noise: at ln(alpha) = -30 the log-likelihood of a sample is off by
+    % tens of units, below -37 it is exactly 0 with a zero gradient (a false optimum
+    % that beats every real one) and below -709 it is NaN. Above theta = exp(17) the
+    % Negative Binomial is the Poisson to more digits than these formulas resolve, so
+    % theta is held there: the likelihood stays at its Poisson limit, and the capped
+    % observations stop moving with the dispersion parameters (dTheta = 0 below).
+    thetaCapped = fit2 < -17;
+    fit2(thetaCapped) = -17;
     theta = exp(-fit2);
 
     if Censored ==0
@@ -448,6 +457,7 @@ if nargout == 2
         end
 
 
+    dTheta(thetaCapped) = 0; % theta is held at its cap for these observations
     gnb = dTheta.*Xnb;
     if powerTheta ~= 0 % lambda enters theta, so beta reaches it too
         g = g - powerTheta*dTheta.*Xa;

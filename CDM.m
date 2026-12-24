@@ -598,6 +598,13 @@ Results.std = sqrt(diag(Results.ihess));
 if sum(EstimOpt.BActive == 0) > 0
     Results.std(EstimOpt.BActive == 0) = NaN;
 end
+% A parameter the likelihood does not respond to at all has no standard error. That is
+% the overdispersion equation at the Poisson boundary, where LL_CDM holds theta at its
+% cap: the Hessian has a zero row there, and its generalized inverse would report a
+% variance of zero instead.
+flatPar = find(EstimOpt.BActive == 1);
+flatPar = flatPar(all(Results.hess == 0,2));
+Results.std(flatPar) = NaN;
 Results.std(imag(Results.std) ~= 0) = NaN;
 Results.R = [Results.bhat , Results.std , pv(Results.bhat , Results.std)];
 
