@@ -115,6 +115,25 @@ if isfield(EstimOpt, 'Zinf') == 0 || EstimOpt.Zinf ==0
     EstimOpt.NVarZinf = 0;
 end
 
+% Values outside the documented range used to surface far from their cause, or not at
+% all: Truncated = 3 as "Unrecognized function or variable 'f'", a non-integer Censored
+% as "Size inputs must be integers", Zinf = 2 as a model without zero inflation.
+if isfield(EstimOpt,'Truncated') && isempty(EstimOpt.Truncated)
+    EstimOpt.Truncated = 0;
+end
+if isfield(EstimOpt,'Censored') && isempty(EstimOpt.Censored)
+    EstimOpt.Censored = 0;
+end
+if ~isscalar(EstimOpt.Zinf) || ~ismember(EstimOpt.Zinf,[0 1])
+    error('CDM:Options','EstimOpt.Zinf must be 0 or 1')
+end
+if isfield(EstimOpt,'Truncated') && (~isscalar(EstimOpt.Truncated) || ~ismember(EstimOpt.Truncated,[0 1 2]))
+    error('CDM:Options','EstimOpt.Truncated must be 0 (no truncation), 1 (zero truncation) or 2 (zero truncation with endogenous stratification)')
+end
+if isfield(EstimOpt,'Censored') && (~isscalar(EstimOpt.Censored) || EstimOpt.Censored ~= floor(EstimOpt.Censored))
+    error('CDM:Options','EstimOpt.Censored must be an integer - the count at and above which observations are censored')
+end
+
 if isfield(EstimOpt,'TC_par_index') == 0 || isempty(EstimOpt.TC_par_index) || EstimOpt.TC_par_index == 0
     % Guessing index 2 used to be the default, which silently reported the consumer
     % surplus of whatever happened to sit there. Match on the name instead, and
