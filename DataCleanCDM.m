@@ -57,6 +57,11 @@ NP_in = EstimOpt.NP; % no. of respondents before dropping the incomplete ones
 if isfield(INPUT,'W') && ~isempty(INPUT.W)
     INPUT.W = INPUT.W(:);
     if numel(INPUT.W) == EstimOpt.NCT*NP_in
+        Wobs = reshape(INPUT.W,EstimOpt.NCT,NP_in);
+        if any(any(abs(Wobs-Wobs(1,:)) > 1e-8*abs(Wobs(1,:))))
+            % the weight of the first observation would silently be used for all the others
+            error('CDM:Weights','INPUT.W has one weight per observation and they differ within respondents. Weights are kept per respondent - supply one weight per respondent (EstimOpt.NP values), or the same weight for all observations of a respondent')
+        end
         INPUT.W = INPUT.W(1:EstimOpt.NCT:end); % one weight per respondent
     elseif numel(INPUT.W) ~= NP_in
         error('Incorrect size of the weights vector - provide one weight per respondent (EstimOpt.NP) or per observation (EstimOpt.NCT*EstimOpt.NP)')
