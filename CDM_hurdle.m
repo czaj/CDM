@@ -69,10 +69,25 @@ Xh(:,isConst) = [];
 Xh = [ones(n,1),Xh]; % the package owns the constant, as it does for Xnb and Xzinf
 NVarH = size(Xh,2);
 
-if isfield(INPUT,'W') && ~isempty(INPUT.W) && numel(INPUT.W) == n
-    W = INPUT.W(:);
-else
+% Respondents: with NCT > 1 a respondent has several rows, and DataCleanCDM leaves one
+% weight per respondent (cf. CDM)
+NCTMiss = ones(n,1);
+if isfield(EstimOpt,'NCTMiss') && sum(EstimOpt.NCTMiss(:)) == n
+    NCTMiss = EstimOpt.NCTMiss(:);
+end
+resp = repelem((1:numel(NCTMiss))',NCTMiss); % the respondent of every row
+
+if isfield(INPUT,'W') == 0 || isempty(INPUT.W)
     W = ones(n,1);
+elseif numel(INPUT.W) == n
+    W = INPUT.W(:);
+elseif numel(INPUT.W) == numel(NCTMiss)
+    W = INPUT.W(:);
+    W = W(resp);
+    W = n*W/sum(W);
+    INPUT.W = W; % the trips part is given the rows of the participants below
+else
+    error('Incorrect size of the weights vector - expected %d (one per observation) or %d (one per respondent)',n,numel(NCTMiss))
 end
 
 useProbit = isfield(EstimOpt,'probit') && EstimOpt.probit == 1;
@@ -124,10 +139,12 @@ end
 EstimOpt2 = EstimOpt;
 EstimOpt2.Truncated = 1;   % this is the model
 EstimOpt2.Zinf = 0;
-EstimOpt2.NP = sum(keep);
+nPos = accumarray(resp(keep),1,[numel(NCTMiss),1]); % rows with at least one trip, per respondent
+nPos = nPos(nPos > 0);
+EstimOpt2.NP = numel(nPos);
 EstimOpt2.NCT = 1;
 EstimOpt2.NObs = sum(keep);
-EstimOpt2.NCTMiss = ones(sum(keep),1);
+EstimOpt2.NCTMiss = nPos;
 if isfield(INPUT2,'MissingInd')
     INPUT2.MissingInd = zeros(sum(keep),1);
 end

@@ -402,6 +402,37 @@ if exist('Rhclean','var') == 1 && isfield(Rhclean,'Count') && isfield(Rhclean.Co
 end
 report('hurdle trips part has a workbook name of its own',ok,detail);
 
+%% Hurdle with several observations per respondent
+% DataCleanCDM leaves one weight per respondent, also when none were supplied. With
+% NCT > 1 the trips part stopped on them ("Incorrect size of the weights vector").
+ok = false; detail = '';
+try
+    nResp = n/4; wResp = unifrnd(0.5,1.5,nResp,1);
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh,'W',wResp);
+    EO = struct('NP',nResp,'NCT',4,'Display',0, ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rpan = CDM_hurdle(IN,Res,EO,OO);
+    % the same rows and weights as a cross-section have the same likelihood
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh,'W',repelem(wResp,4,1));
+    EO = struct('NP',n,'NCT',1,'Display',0, ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rcs = CDM_hurdle(IN,Res,EO,OO);
+    nTrips = sum(any(reshape(Yh,4,nResp) > 0,1)); % respondents with at least one trip
+    ok = abs(Rpan.LL-Rcs.LL) < 1e-6 && max(abs(Rpan.bhat-Rcs.bhat)) < 1e-6 && ...
+        Rpan.stats(8) == nResp && Rpan.Count.EstimOpt.NP == nTrips;
+    detail = sprintf('LL %.4f (cross-section %.4f), %d respondents, %d of them in the trips part (%d)', ...
+        Rpan.LL,Rcs.LL,Rpan.stats(8),Rpan.Count.EstimOpt.NP,nTrips);
+catch ME
+    detail = ME.message;
+end
+report('hurdle with NCT > 1 and respondent weights',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0
