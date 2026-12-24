@@ -289,6 +289,10 @@ end
 Results.INPUT = INPUT;
 Results.EstimOpt = EstimOpt;
 Results.OptimOpt = OptimOpt;
+if isfield(Results.Count,'OutputFile') % the workbook written by the trips part, and the log
+    Results.OutputFile = Results.Count.OutputFile;
+    Results.OutputLog = Results.Count.OutputLog;
+end
 
 % constants-only hurdle, for McFadden's pseudo-R2
 share = sum(W.*d)/sum(W);
@@ -332,6 +336,9 @@ if EstimOpt.Display ~= 0
     end
     fprintf('%-30s%14d\n','k (parameters):',EstimOpt.Params)
     fprintf('\n')
+    if isfield(Results,'OutputFile') && exist('printOutputLinks','file') == 2
+        printOutputLinks(Results.OutputFile,Results.OutputLog); % again, as the last lines of the output
+    end
 end
 end
 

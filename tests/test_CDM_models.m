@@ -475,6 +475,25 @@ catch ME
 end
 report('INPUT.Xnb with NB = 0: Negative Binomial null model',ok,detail);
 
+%% Where the results of a hurdle model are
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh);
+    EO = struct('NP',n,'NCT',1,'Display',1,'ProjectName','hurdlepath', ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [~,IN,Res,EO,OO] = evalc('cdm_test_clean(IN,EO)');
+    OO.Display = 'off'; OO.OutputFcn = [];
+    [txt,Rfile] = evalc('CDM_hurdle(IN,Res,EO,OO)');
+    txt = strtrim(strsplit(txt,newline));
+    k = find(startsWith(txt,'k (parameters):'),1,'last'); % the end of the hurdle table
+    ok = exist(Rfile.OutputFile,'file') == 2 && any(strcmp(txt(k:end),['Results saved to: ' Rfile.OutputFile]));
+    detail = Rfile.OutputFile;
+catch ME
+    detail = ME.message;
+end
+report('hurdle result says where its workbook is',ok,detail);
+
 %% The session after an error in the constants-only model
 % The global B_backup and three warnings are set aside for that model; an error in it
 % must not leave them so
