@@ -770,11 +770,14 @@ if exist('DiagnosticsTail','var') && ~isempty(DiagnosticsTail)
 end
 
 if TC_par_index > 0 && TC_par_index <= EstimOpt.NVarA % widens Tail to 3 columns
-    Tail(18,1) = {'Descriptive statistics'};
-    Tail(19,1:3) = {'var','Y',char(EstimOpt.NamesA(TC_par_index))};
+    % One empty row, then the table - below the Hessian diagnostics when there are
+    % any. It used to start at row 18 regardless, on top of them.
+    r0 = size(Tail,1) + 1;
+    Tail(r0+1,1) = {'Descriptive statistics'};
+    Tail(r0+2,1:3) = {'var','Y',char(EstimOpt.NamesA(TC_par_index))};
     desc_y = dstats(INPUT.Y);
     desc_tc = dstats(INPUT.Xa(:,TC_par_index));
-    Tail(20:26,1:3) = [desc_y(1:7,:),desc_tc(1:7,2)];
+    Tail(r0+3:r0+9,1:3) = [desc_y(1:7,:),desc_tc(1:7,2)];
 end
 
 %%  Print to screen and .xls
