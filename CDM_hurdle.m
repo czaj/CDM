@@ -128,7 +128,32 @@ if isfield(INPUT2,'MissingInd')
     INPUT2.MissingInd = zeros(sum(keep),1);
 end
 
-Results.Count = CDM(INPUT2,Results_old,EstimOpt2,OptimOpt);
+% Constants-only model of the count part, for McFadden's pseudo-R2. The one that
+% comes with Results_old (DataCleanCDM) was fitted to the whole sample, zeros
+% included and without truncation - that is not the null of a zero-truncated count
+% on the participants. It is re-estimated here the way DataCleanCDM does it.
+Results_old2 = Results_old;
+if isstruct(Results_old) && isfield(Results_old,'CDM0')
+    INPUT_0 = struct('Y',INPUT2.Y,'Xa',ones(sum(keep),1));
+    if isfield(INPUT2,'W')
+        INPUT_0.W = INPUT2.W;
+    end
+    EstimOpt_0 = EstimOpt2;
+    EstimOpt_0.ConstVarActive = 0;
+    EstimOpt_0.BActive = [];
+    EstimOpt_0.NVarA = 1;
+    EstimOpt_0.Display = 0;
+    OptimOpt_0 = optimoptions('fminunc');
+    OptimOpt_0.Algorithm = 'quasi-newton';
+    OptimOpt_0.GradObj = 'off';
+    OptimOpt_0.Hessian = 'off';
+    OptimOpt_0.Display = 'off';
+    OptimOpt_0.FunValCheck= 'off';
+    OptimOpt_0.Diagnostics = 'off';
+    Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+end
+
+Results.Count = CDM(INPUT2,Results_old2,EstimOpt2,OptimOpt);
 
 %% Assemble, in the shape of a CDM result
 
@@ -198,8 +223,8 @@ Results.OptimOpt = OptimOpt;
 % constants-only hurdle, for McFadden's pseudo-R2
 share = sum(W.*d)/sum(W);
 LL0h = sum(W.*(d*log(max(share,realmin)) + (1-d)*log(max(1-share,realmin))));
-if isfield(Results_old,'CDM0') && isfield(Results_old.CDM0,'LL')
-    LL0 = LL0h + Results_old.CDM0.LL;
+if isfield(Results_old2,'CDM0') && isfield(Results_old2.CDM0,'LL')
+    LL0 = LL0h + Results_old2.CDM0.LL;
     k = EstimOpt.Params;
     Results.stats = [Results.LL; LL0; 1-Results.LL/LL0; NaN; ...
         (2*k-2*Results.LL)/n; (log(n)*k-2*Results.LL)/n; n; EstimOpt.NP; k];

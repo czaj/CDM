@@ -164,6 +164,20 @@ if ~isempty(Rh)
 end
 report('hurdle log-likelihood separates cleanly',ok,detail);
 
+% the null of a hurdle model is the observed share of participants plus a
+% constants-only zero-truncated count fitted to the participants
+ok = false; detail = '';
+if ~isempty(Rh) && ~isempty(Rh.stats)
+    yPos = Yh(Yh > 0); share = mean(Yh > 0);
+    nll0 = @(c) -sum(yPos*c-exp(c)-gammaln(yPos+1)-log(-expm1(-exp(c))));
+    c0 = fminsearch(nll0,log(mean(yPos)),optimset('TolX',1e-10,'TolFun',1e-10));
+    LL0own = n*(share*log(share)+(1-share)*log(1-share))-nll0(c0);
+    ok = abs(Rh.stats(2)-LL0own) < 1e-3 && abs(Rh.Count.stats(2)+nll0(c0)) < 1e-3 && ...
+         abs(Rh.stats(3)-(1-Rh.LL/LL0own)) < 1e-6;
+    detail = sprintf('LL0 %.3f (own %.3f), pseudo-R2 %.4f',Rh.stats(2),LL0own,Rh.stats(3));
+end
+report('hurdle null model is the constants-only hurdle',ok,detail);
+
 % post-estimation on a hurdle: the zero cell must be predicted, not skipped
 ok = false; detail = '';
 if ~isempty(Rh)
