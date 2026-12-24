@@ -192,6 +192,12 @@ EstimOpt_0.BActive = [];
 EstimOpt_0.NVarA = 1;
 EstimOpt_0.OPTIM = 1;
 EstimOpt_0.Display = 0;
+if EstimOpt_0.NBtype == 3
+    % Without covariates lambda is a constant, so theta = lambda^(2-P)/alpha is one free
+    % number: alpha and P are not identified separately. The constants-only NB-P is
+    % the constants-only NB2, with the same log-likelihood.
+    EstimOpt_0.NBtype = 2;
+end
 OptimOpt_0 = optimoptions('fminunc');
 OptimOpt_0.Algorithm = 'quasi-newton';
 OptimOpt_0.GradObj = 'off';
@@ -199,4 +205,11 @@ OptimOpt_0.Hessian = 'off';
 OptimOpt_0.Display = 'off';
 OptimOpt_0.FunValCheck= 'off';
 OptimOpt_0.Diagnostics = 'off';
+% The constants-only model is estimated for its log-likelihood alone. Warnings about
+% its Hessian would be printed under the name of the model the user is estimating.
+warnState = warning;
+restoreWarn = onCleanup(@() warning(warnState)); %#ok<NASGU>
+warning('off','hessianDiagnostics:InformationMatrixEquality');
+warning('off','hessianInverse:IllConditioned');
+warning('off','hessianInverse:InvalidInference');
 Results.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);

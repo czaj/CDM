@@ -143,6 +143,9 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     EstimOpt_0.BActive = [];
     EstimOpt_0.NVarA = 1;
     EstimOpt_0.Display = 0;
+    if isfield(EstimOpt_0,'NBtype') && isequal(EstimOpt_0.NBtype,3)
+        EstimOpt_0.NBtype = 2; % alpha and P are not identified separately without covariates
+    end
     OptimOpt_0 = optimoptions('fminunc');
     OptimOpt_0.Algorithm = 'quasi-newton';
     OptimOpt_0.GradObj = 'off';
@@ -150,7 +153,12 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     OptimOpt_0.Display = 'off';
     OptimOpt_0.FunValCheck= 'off';
     OptimOpt_0.Diagnostics = 'off';
+    warnState = warning; % the null model is there for its log-likelihood alone
+    warning('off','hessianDiagnostics:InformationMatrixEquality');
+    warning('off','hessianInverse:IllConditioned');
+    warning('off','hessianInverse:InvalidInference');
     Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+    warning(warnState);
 end
 
 Results.Count = CDM(INPUT2,Results_old2,EstimOpt2,OptimOpt);
