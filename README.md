@@ -77,14 +77,14 @@ Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 
 ## Batch runs
 
-Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Three things make a batch run predictable:
+Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Four things make a batch run predictable:
 
 - set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and an existing file is overwritten);
 - clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): a run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless starting values are supplied (`Results.<model>.b0`);
-- with `EstimOpt.Display = 0` nothing is printed and no file is written — the returned structure is the only result;
-- bring the explanatory variables to a similar order of magnitude. A travel cost in thousands of units means a coefficient of the order 1e-4, and the optimizer then stops early: `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`), and `Results.exitf` is worth a look whenever it is not 1.
+- with `EstimOpt.Display = 0` no table is printed and no workbook is written — the returned structure is the only result. `DataCleanCDM` still opens the text log and says where it is, unless `EstimOpt.SaveTxtOutput = 0`, and reports removed observations and rescaled weights;
+- bring the explanatory variables to a similar order of magnitude. A travel cost in thousands of units means a coefficient of the order 1e-4, and the optimizer then stops early: `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`) or when the model fits worse than the constants-only model, and `Results.exitf` is worth a look whenever it is not 1.
 
-Input that cannot be right is refused with an identifier a script can test for: `CDM:SampleSize` (rows of `Y` against `NP*NCT`), `CDM:Options` (`Truncated`, `Zinf`, `Censored` outside their range), `CDM:Weights` (weights that differ within a respondent), `CDM:RankDeficientDesign`, `CDM:StartingValues` (the log-likelihood is not finite at the starting values). Variable names may be cell arrays of character vectors or string arrays. `INPUT.Xzinf` is ignored when `Zinf = 0`; `INPUT.Xnb`, on the other hand, switches the model to Negative Binomial even when `NB = 0` — remove it from `INPUT` for a Poisson model.
+Input that cannot be right is refused with an identifier a script can test for: `CDM:SampleSize` (rows of `Y` against `NP*NCT`), `CDM:Options` (`Truncated`, `Zinf`, `Censored` outside their range), `CDM:Weights` (weights that differ within a respondent, or are missing), `CDM:RankDeficientDesign`, `CDM:StartingValues` (the log-likelihood or its gradient is not finite at the starting values). Variable names may be cell arrays or string arrays. `INPUT.Xzinf` is ignored when `Zinf = 0`; `INPUT.Xnb`, on the other hand, switches the model to Negative Binomial even when `NB = 0` — remove it from `INPUT` for a Poisson model.
 
 [AGENTS.md](AGENTS.md) has a complete example and the rules for AI coding agents.
 
@@ -129,10 +129,10 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | option | description |
 | --- | --- |
 | `NumGrad` | 0 = analytical gradient (default), 1 = numerical (the standard errors then come from a numerical Hessian, `HessEstFix = 3`) |
-| `HessEstFix` | 0 = the Hessian at the solution returned by the optimizer, i.e. the observed Hessian by finite differences of the analytical gradient (default), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
+| `HessEstFix` | 0 = the Hessian at the solution returned by the optimizer, i.e. the observed Hessian by finite differences of the analytical gradient (default; with `OptimOpt.Algorithm = 'trust-region'` and a user-supplied Hessian it is BHHH, as the output says), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
 | `ApproxHess` | 1 for a BHHH approximation of the user-supplied Hessian |
 | `RobustStd` | 1 for sandwich (robust) standard errors |
-| `RealMin` | 1 to guard the likelihood against underflow to zero |
+| `RealMin` | kept for older scripts, no effect on the results any more: it put a floor under the probability of the censored cell, which is now computed in logs where it would underflow |
 | `BActive` | vector of ones; 0 holds that parameter at its starting value (supply starting values as `Results.<model>.b0`, e.g. `Results.NB.b0`) |
 | `ConstVarActive` | 1 to impose the `BActive` restrictions through constrained optimization (`fmincon`) instead; the standard errors then come from a numerical Hessian |
 | `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` | passed on to the optimizer; `eps` sets all three |
@@ -153,9 +153,24 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | `HessDiagnostics` | rank, condition number and inversion method of the Hessian |
 | `diagnostics` | quality of the covariance matrix: median SE(BHHH)/SE(H), smallest eigenvalue of the observed Hessian, max abs. gradient, largest Newton step in standard errors, parameters without a finite standard error. Printed under the `Hessian` row of the output and written to `.xlsx`; a median ratio outside [0.8, 1.25] raises a warning, because the information matrix equality then fails and the standard errors are not fit for a table |
 | `LL`, `hess`, `ihess` | log-likelihood and the (inverse) Hessian |
+| `exitf` | exit flag of the optimizer |
 | `R_out` | the formatted output table, as written to `.xlsx` (only with `Display = 1`) |
+| `OutputFile`, `OutputLog` | full paths of the saved `.xlsx` file and of the text log (only with `Display = 1`), see [Output files](#output-files) |
 
 Note that the intercept of the overdispersion equation is reported without significance stars: H<sub>0</sub>: ln α = 0 is not the Poisson boundary, so the usual test does not answer the question people expect it to. Covariates of overdispersion are reported with ordinary tests.
+
+## Output files
+
+`CDM` saves its table as `<TAG>_results_<ProjectName>.xlsx` (`<TAG>_results.xlsx` without `EstimOpt.ProjectName`) in `EstimOpt.OutputDir`; `EstimOpt.OutputFilePrefix` replaces the whole name. `<TAG>` is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`; truncated and censored models use the tag of the plain model. The workbook has the sheets `Results`, `Script`, `Log`, `Word 2dp` and `Word 4dp`. An existing file is replaced; `EstimOpt.xlsOverwrite = 0` keeps it and adds `(1)`, `(2)`, ... to the new name. `DataCleanCDM` starts the text log, `<script>_<yyyyMMdd_HHmmss>.txt`, in the same folder.
+
+The last lines printed by an estimation are
+
+```
+Results saved to: C:\project\output\POISS_results_demo.xlsx
+Screen output saved to: C:\project\output\myscript_20261224_141500.txt
+```
+
+and the same paths are in `Results.OutputFile` and `Results.OutputLog` (empty if the file could not be written or no log is kept). Both need Tools of 24.12.2026 or later; with an older Tools CDM works without them. `CDM_hurdle` saves the trips part as `HURDLE_<TAG>_results_<ProjectName>.xlsx`; the participation equation is printed only. `CDM_post`, `CDM_compare`, `CDM_checkdesign` and `TravelCost` print and return their results and write no files.
 
 ## Hurdle models
 
@@ -173,7 +188,9 @@ For recreation demand this is usually better motivated than zero inflation: not 
 LL = sum_{y=0} log(1-P) + sum_{y>0} [ log(P) + log f(y | y>0) ]
 ```
 
-and the two parts share no parameters, so each is maximised on its own and the information matrix is block diagonal. The result is shaped like any other CDM result — the participation equation is stored in the zero-inflation slot, so `CDM_post` and `CDM_compare` work on it unchanged, and expected trips come out as P·E[Y|Y>0].
+and the two parts share no parameters, so each is maximised on its own and the information matrix is block diagonal. The result is shaped like any other CDM result — the participation equation is stored in the zero-inflation slot, so `CDM_post` and `CDM_compare` work on it unchanged, and expected trips come out as P·E[Y|Y>0]. The trips part is estimated by `CDM` and is in `Results.Hurdle.Count`, the participation part in `Results.Hurdle.Binary`.
+
+Weighted hurdle models: the trips part rescales the weights to unit mean among the participants, the participation part uses unit mean in the whole sample. The estimates are those of the weighted model, but its log-likelihood, AIC and BIC cannot be compared with those of other weighted models, and the standard errors of the trips part refer to the number of participants.
 
 ## Travel cost
 
@@ -258,4 +275,4 @@ Mikołaj Czajkowski, Katarzyna Skrzypek. *CDM: count data models for recreation 
 
 - **Recreation demand: an application with individual values of travel time.** Czajkowski et al. (2019). [The Individual Travel Cost Method with Consumer-Specific Values of Travel Time Savings](https://doi.org/10.1007/s10640-019-00355-6).
 
-For truncated, endogenously stratified recreation counts with unobserved heterogeneity, cite [Englin & Shonkwiler (1995), Estimating social welfare using count data models](https://doi.org/10.1006/jeem.1995.1053). For the latent-factor extension, give the CDM commit and identify the sampling correction and latent distribution used, as described in [HYBRID.md](HYBRID.md).
+For truncated, endogenously stratified recreation counts with unobserved heterogeneity, cite [Englin & Shonkwiler (1995), Estimating social welfare using count data models](https://doi.org/10.2307/2109996). For the latent-factor extension, give the CDM commit and identify the sampling correction and latent distribution used, as described in [HYBRID.md](HYBRID.md).

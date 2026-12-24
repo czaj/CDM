@@ -92,7 +92,8 @@ Results = CDM_hybrid(INPUT,Results,EstimOpt,OptimOpt);
 `SaveXLS`, `SaveTxtOutput`, `OutputDir`, `ProjectName`, `OutputFilePrefix`,
 `SourceScript` and `OutputLogFile` control output. Explicit standalone export
 is available as `Results = CDM_hybrid_output(Results,exportOpt)`, without a
-refit. `Results.OutputXLSX` records the actual file. Export uses shared
+refit. `Results.OutputFile` (and `Results.OutputXLSX`, the older name) records
+the actual file, `Results.OutputLog` the text log. Export uses shared
 `Tools/genOutput` and `writeResultsXlsx`; the `Results`, `Word 2dp`, and
 `Word 4dp` sheets retain the existing parameter/significance/SE/p format.
 `Script` and `Log` are included when the corresponding files exist.
@@ -108,7 +109,7 @@ a numerical derivative of the analytical score, not an analytical Hessian.
 ## Inputs and a minimal call
 
 ```matlab
-addpath('.../CDM')
+addpath('.../CDM','.../Tools')            % Tools is needed for the output only
 INPUT.Y = trips;                         % n x 1 nonnegative integers
 INPUT.Xa = [ones(n,1), travelCost, age];  % n x p, own intercept
 INPUT.Xstr = age;                        % n x q, NO intercept
