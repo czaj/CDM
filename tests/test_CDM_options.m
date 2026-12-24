@@ -10,6 +10,7 @@ if nargin < 1 || isempty(verbose)
     verbose = 1;
 end
 cdm_test_paths;
+cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> the tests write to a temporary folder
 
 global B_backup %#ok<GVMIS>
 B_backup = [];
@@ -91,7 +92,7 @@ try
     clear INPUT EstimOpt
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
-    [~,~,EO] = DataCleanCDM(INPUT,EstimOpt);
+    [~,~,EO] = cdm_test_clean(INPUT,EstimOpt);
     ok = EO.Display == 0;
     detail = sprintf('Display after DataCleanCDM = %d',EO.Display);
 catch ME
@@ -106,7 +107,7 @@ try
     clear INPUT EstimOpt
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.HessEstFix = 4;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO = quietOptim(OO);
     R = CDM(IN,Res,EO,OO);
     ok = all(isfinite(R.std));
@@ -123,7 +124,7 @@ try
     clear INPUT EstimOpt
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.HessEstFix = 0;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO = quietOptim(OO);
     R = CDM(IN,Res,EO,OO);
     D = R.diagnostics;
@@ -147,7 +148,7 @@ try
     INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.NB = 1; EstimOpt.Display = 0;
     EstimOpt.NamesA = {'Cons';'Var1'};
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO = quietOptim(OO);
     R = CDM(IN,Res,EO,OO);
     % NVarNB is resolved inside CDM (it prepends a constant to INPUT.Xnb)
@@ -173,16 +174,16 @@ try
     EstimOpt.NP = nn; EstimOpt.NCT = nct; EstimOpt.Display = 0;
     base.Xa = INPUT.Xa; base.Y = INPUT.Y; base.MissingInd = INPUT.MissingInd;
 
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Rw = CDM(IN,Res,EO,quietOptim(OO));
 
     % no weights at all
-    [IN,Res,EO,OO] = DataCleanCDM(base,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(base,EstimOpt);
     Rn = CDM(IN,Res,EO,quietOptim(OO));
 
     % constant weights must reproduce the unweighted fit exactly
     INPUTc = base; INPUTc.W = 3*ones(N,1);
-    [IN,Res,EO,OO] = DataCleanCDM(INPUTc,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUTc,EstimOpt);
     Rc = CDM(IN,Res,EO,quietOptim(OO));
 
     reachedLik = ~all(Rw.INPUT.W == 1);
@@ -207,7 +208,7 @@ try
     INPUT.Y = poissrnd(exp(INPUT.Xa*beta));
     INPUT.MissingInd = zeros(N,1); INPUT.MissingInd(2:7:N) = 1;
     EstimOpt.NP = nn; EstimOpt.NCT = nct; EstimOpt.Display = 0;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO = quietOptim(OO);
     R = CDM(IN,Res,EO,OO);
     ok = isfinite(R.LL) && ~any(isnan(IN.Y));
@@ -229,11 +230,11 @@ try
 
     % (a) Y above the censoring point is censored by CDM, not treated as uncensored
     INPUT = base; INPUT.Y = Yraw;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Rraw = CDM(IN,Res,EO,quietOptim(OO));
 
     INPUT = base; INPUT.Y = min(Yraw,6);
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Rcens = CDM(IN,Res,EO,quietOptim(OO));
 
     okA = abs(Rraw.LL - Rcens.LL) < 1e-6;
@@ -303,7 +304,7 @@ try
     clear INPUT EstimOpt
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.StepTolerance = 1e-9;
-    [~,~,~,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [~,~,~,OO] = cdm_test_clean(INPUT,EstimOpt);
     ok = OO.StepTolerance == 1e-9;
     detail = sprintf('OptimOpt.StepTolerance = %g',OO.StepTolerance);
 catch ME
@@ -318,7 +319,7 @@ try
     clear INPUT EstimOpt
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO = quietOptim(OO);
     B_backup = []; R4 = CDM(IN,Res,EO,OO);
     B_backup = []; R3 = CDM(IN,EO,OO);
@@ -340,11 +341,11 @@ try
     INPUT.Xa = Xa; INPUT.Y = nbinrnd(2,2./(2+Lam)); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1;
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Ra = CDM(IN,Res,EO,quietOptim(OO));
     B_backup = [];
     EstimOpt.NumGrad = 1;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Rn = CDM(IN,Res,EO,quietOptim(OO));
     rel = max(abs(Rn.std-Ra.std)./Ra.std);
     ok = rel < 1e-3 && max(abs(Rn.bhat-Ra.bhat)) < 1e-4;
@@ -363,12 +364,12 @@ try
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.BActive = [1 0];
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Res.POISS.b0 = [0.8;-0.5];
     Ru = CDM(IN,Res,EO,quietOptim(OO));
     B_backup = [];
     EstimOpt.ConstVarActive = 1;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Res.POISS.b0 = [0.8;-0.5];
     Rc = CDM(IN,Res,EO,quietOptim(OO));
     ok = abs(Rc.bhat(2)+0.5) < 1e-8 && abs(Ru.bhat(2)+0.5) < 1e-12 && ...
@@ -389,7 +390,7 @@ try
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1;
     EstimOpt.NamesA = {'Cons';'Travel cost'}; EstimOpt.TC_par_index = 2;
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     R = CDM(IN,Res,EO,quietOptim(OO));
     labels = R.R_out(:,1);
     labels = labels(cellfun(@ischar,labels));
@@ -408,12 +409,12 @@ ok = true; detail = '';
 try
     id1 = ''; id2 = '';
     try
-        DataCleanCDM(struct('Xa',Xa(1:10,:),'Y',ones(10,1)),struct('NP',n,'NCT',1,'Display',0));
+        cdm_test_clean(struct('Xa',Xa(1:10,:),'Y',ones(10,1)),struct('NP',n,'NCT',1,'Display',0));
     catch ME
         id1 = ME.identifier;
     end
     try
-        DataCleanCDM(struct('Xa',Xa,'Y',ones(n,1)),struct('Display',0));
+        cdm_test_clean(struct('Xa',Xa,'Y',ones(n,1)),struct('Display',0));
     catch ME
         id2 = ME.identifier;
     end
@@ -432,9 +433,9 @@ try
     INPUT.Xa = Xa; INPUT.Y = nbinrnd(2,2./(2+Lam)); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1; EstimOpt.NBtype = 3;
     B_backup = [];
-    [~,Res3] = DataCleanCDM(INPUT,EstimOpt);
+    [~,Res3] = cdm_test_clean(INPUT,EstimOpt);
     EstimOpt.NBtype = 2;
-    [~,Res2] = DataCleanCDM(INPUT,EstimOpt);
+    [~,Res2] = cdm_test_clean(INPUT,EstimOpt);
     ok = numel(Res3.CDM0.bhat) == 2 && abs(Res3.CDM0.LL-Res2.CDM0.LL) < 1e-8;
     detail = sprintf('%d parameters, LL0 %.6f (NB2 %.6f)',numel(Res3.CDM0.bhat),Res3.CDM0.LL,Res2.CDM0.LL);
 catch ME
@@ -479,7 +480,7 @@ try
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.SaveTxtOutput = 0;
     B_backup = [];
-    txt = evalc('[IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt); R = CDM(IN,Res,EO,OO);');
+    txt = evalc('[IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt); R = CDM(IN,Res,EO,OO);');
     ok = isempty(strtrim(txt)) && all(isfinite(R.std));
     detail = sprintf('%d characters printed',numel(strtrim(txt)));
 catch ME
@@ -498,7 +499,7 @@ try
     INPUT.Xzinf = unifrnd(-1,1,n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.Zinf = 0;
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     Res.POISS.b0 = [0.9;-0.5];
     R = CDM(IN,Res,EO,quietOptim(OO));
     ok = numel(R.bhat) == 2 && R.EstimOpt.NVarZinf == 0 && isequal(R.b0_old,[0.9;-0.5]) && ~isfield(R,'DetailsZinf');
@@ -543,7 +544,7 @@ try
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.NB = 1;
     EstimOpt.NamesA = ["Cons";"Travel cost"]; EstimOpt.NamesNB = "Zvar";
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     R = CDM(IN,Res,EO,quietOptim(OO));
     labels = R.R_out(:,1);
     labels = labels(cellfun(@ischar,labels));
@@ -564,12 +565,12 @@ try
     INw = struct('Xa',Xa,'Y',poissrnd(Lam),'W',unifrnd(0.5,1.5,n,1));
     idW = '';
     try
-        DataCleanCDM(INw,struct('NP',n/2,'NCT',2,'Display',0));
+        cdm_test_clean(INw,struct('NP',n/2,'NCT',2,'Display',0));
     catch ME
         idW = ME.identifier;
     end
     INw.W = repelem(unifrnd(0.5,1.5,n/2,1),2); % the same weight on both rows of a respondent
-    INw2 = DataCleanCDM(INw,struct('NP',n/2,'NCT',2,'Display',0));
+    INw2 = cdm_test_clean(INw,struct('NP',n/2,'NCT',2,'Display',0));
     ok = strcmp(idW,'CDM:Weights') && numel(INw2.W) == n/2;
     detail = sprintf('weights varying within respondents: %s; repeated weights kept per respondent %d', ...
         idW,numel(INw2.W) == n/2);
@@ -602,7 +603,7 @@ try
     INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
     B_backup = [];
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     warnState = warning('error','CDM:NotConverged');
     flaggedGood = false; flaggedBad = false; llBad = NaN;
     try
@@ -629,6 +630,69 @@ end
 report('A15','stopping away from the maximum raises CDM:NotConverged',ok,false,detail);
 
 
+%% A16 - starting values supplied for the model come before the global backup
+% As in the DCE models. The backup used to win, so the leftover of an earlier model
+% with as many parameters replaced the values the user asked for.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    Res.POISS.b0 = [0.9;-0.5];
+    B_backup = [0.2;0.1];
+    Rs = CDM(IN,Res,EO,quietOptim(OO));
+    Res = rmfield(Res,'POISS');
+    B_backup = [0.2;0.1];
+    Rb = CDM(IN,Res,EO,quietOptim(OO)); % nothing supplied: the backup is the start
+    B_backup = [];
+    ok = isequal(Rs.b0_old,[0.9;-0.5]) && isequal(Rb.b0_old,[0.2;0.1]);
+    detail = sprintf('start %s with supplied values, %s without',mat2str(Rs.b0_old',2),mat2str(Rb.b0_old',2));
+catch ME
+    ok = false; detail = ME.message; B_backup = [];
+end
+report('A16','supplied starting values come before B_backup',ok,false,detail);
+
+
+%% A17 - a backup at which the likelihood is not finite is not used
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    B_backup = [];
+    Rclean = CDM(IN,Res,EO,quietOptim(OO));
+    B_backup = [800;800]; % exp() overflows there
+    Rstale = CDM(IN,Res,EO,quietOptim(OO));
+    B_backup = [];
+    ok = isequal(Rstale.bhat,Rclean.bhat) && isequal(Rstale.b0_old,Rclean.b0_old);
+    detail = sprintf('same start and estimates as without the backup: %d',ok);
+catch ME
+    ok = false; detail = ME.message; B_backup = [];
+end
+report('A17','a backup with a non-finite likelihood is dropped',ok,false,detail);
+
+
+%% A18 - the objective handed to the optimizer is never NaN or Inf
+% A trial point where exp() overflows is reported as far worse than any admissible
+% point, with a zero gradient, so that the line search shortens its step.
+ok = true; detail = '';
+try
+    Y = poissrnd(Lam);
+    E = struct('NB',0,'Zinf',0,'Truncated',0,'Censored',0,'NVarA',2,'NVarNB',0, ...
+        'NVarZinf',0,'RealMin',0,'NumGrad',0,'BActive',[1 1]);
+    OOp = struct('GradObj','on','Hessian','off','FinDiffType','forward');
+    [fGood,gGood] = LL_CDM_MATlike(Y,Xa,zeros(n,0),zeros(n,0),ones(n,1),E,OOp,beta);
+    [fBad,gBad] = LL_CDM_MATlike(Y,Xa,zeros(n,0),zeros(n,0),ones(n,1),E,OOp,[800;800]);
+    ok = isfinite(fGood) && any(gGood ~= 0) && isfinite(fBad) && all(gBad == 0) && fBad > 1e6*abs(fGood);
+    detail = sprintf('objective %.4g at an admissible point, %.4g where exp() overflows',fGood,fBad);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A18','no NaN or Inf reaches the optimizer',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
@@ -649,7 +713,7 @@ function runCDM(base,Y,EstimOpt)
 % runCDM estimates one model - used to check that bad input is rejected.
 INPUT = base;
 INPUT.Y = Y;
-[IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+[IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
 CDM(IN,Res,EO,quietOptim(OO));
 end
 

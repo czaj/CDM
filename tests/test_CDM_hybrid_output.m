@@ -3,7 +3,7 @@ function [nFail,outputDir] = test_CDM_hybrid_output(verbose)
 % Uses known covariance fixtures; no fit is run or evidence manufactured.
 if nargin<1, verbose=1; end
 cdm_test_paths;
-outputDir = fullfile(tempdir,'CDM_hybrid_output_tests');
+outputDir = fullfile(cdm_test_outdir,'hybrid_output'); % removed by run_CDM_tests at the end
 nFail = 0;
 if ~ispc
     if verbose, fprintf('  SKIP standard XLSX output requires Windows Excel COM.\n'); end

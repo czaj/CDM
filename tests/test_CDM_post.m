@@ -9,6 +9,7 @@ if nargin < 1 || isempty(verbose)
     verbose = 1;
 end
 cdm_test_paths;
+cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> the tests write to a temporary folder
 
 global B_backup %#ok<GVMIS>
 
@@ -110,7 +111,7 @@ try
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
     EstimOpt.NamesA = {'Cons';'Travel cost';'Income'};
     EstimOpt.TC_par_index = 2;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO.Display = 'off'; OO.OutputFcn = [];
     R = CDM(IN,Res,EO,OO);
     R.EstimOpt.Display = 0;
@@ -167,13 +168,13 @@ try
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
     EstimOpt.NamesA = {'Cons';'Travel cost';'Income'};
 
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rp = CDM(IN,Res,EO,OO);
 
     B_backup = [];
     EstimOpt.NB = 1;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rn = CDM(IN,Res,EO,OO);
 
@@ -196,13 +197,13 @@ try
     EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
     EstimOpt.NamesA = {'Cons';'Travel cost';'Income'};
 
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rp = CDM(IN,Res,EO,OO);
 
     B_backup = [];
     INPUT.Xzinf = Xz; EstimOpt.Zinf = 1;
-    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rz = CDM(IN,Res,EO,OO);
 

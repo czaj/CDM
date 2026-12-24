@@ -8,6 +8,7 @@ function nFail = run_CDM_tests
 % without failing the suite. When a KNOWN check starts passing, remove its entry.
 
 cdm_test_paths;
+cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> nothing is left behind
 
 tests = {@test_CDM_gradients,@test_CDM_options,@test_CDM_recovery,@test_CDM_post,@test_CDM_models,@test_CDM_hybrid,@test_CDM_hybrid_selected,@test_CDM_hybrid_api,@test_CDM_hybrid_output};
 nFail = 0;

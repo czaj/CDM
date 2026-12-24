@@ -8,6 +8,7 @@ if nargin < 1 || isempty(verbose)
     verbose = 1;
 end
 cdm_test_paths;
+cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> the tests write to a temporary folder
 
 global B_backup %#ok<GVMIS>
 
@@ -78,7 +79,7 @@ for c = 1:numel(cases)
         EstimOpt.Display = 0;
         EstimOpt.NamesA = {'Cons';'Var1';'Var2'};
 
-        [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+        [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
         OO.Display = 'off';
         OO.OutputFcn = [];
         OO.Diagnostics = 'off';

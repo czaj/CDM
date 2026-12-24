@@ -8,6 +8,7 @@ if nargin < 1 || isempty(verbose)
     verbose = 1;
 end
 cdm_test_paths;
+cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> the tests write to a temporary folder
 
 global B_backup %#ok<GVMIS>
 
@@ -45,7 +46,7 @@ Lam = exp(Xa*beta);
                 'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
             f = fieldnames(extraOpt);
             for q = 1:numel(f), EO.(f{q}) = extraOpt.(f{q}); end
-            [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+            [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
             OO.Display = 'off'; OO.OutputFcn = [];
             R = CDM(IN,Res,EO,OO);
         catch ME
@@ -140,7 +141,7 @@ try
     EO = struct('NP',n,'NCT',1,'Display',0, ...
         'NamesA',{{'Cons';'Travel cost';'Income'}}, ...
         'NamesH',{{'Travel cost';'Income'}},'TC_par_index',2);
-    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
     OO.Display = 'off'; OO.OutputFcn = [];
     EO.Display = 0;
     Rh = CDM_hurdle(IN,Res,EO,OO);
@@ -270,7 +271,7 @@ try
     IN = struct('Xa',Xa,'Y',part.*Ytp,'MissingInd',zeros(n,1));
     EO = struct('NP',n,'NCT',1,'Display',0,'NB',1,'NBtype',3, ...
         'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
-    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rhp = CDM_hurdle(IN,Res,EO,OO);
     Rhp = CDM_post(Rhp,struct('NSim',100,'Display',0));
@@ -294,7 +295,7 @@ try
     EO = struct('NP',n,'NCT',1,'Display',0,'NB',1, ...
         'NamesA',{{'Cons';'Travel cost';'Income'}},'NamesNB',{{'Income'}}, ...
         'NamesH',["Travel cost";"Income"],'TC_par_index',2); % NamesH as a string array on purpose
-    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rhx = CDM_hurdle(IN,Res,EO,OO);
     Rhx = CDM_post(Rhx,struct('NSim',100,'Display',0));
@@ -316,7 +317,7 @@ try
     IN = struct('Xa',Xa,'Y',Yh,'MissingInd',zeros(n,1));
     EO = struct('NP',n,'NCT',1,'Display',0,'Censored',6, ...
         'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
-    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
     OO.Display = 'off'; OO.OutputFcn = [];
     Rhc = CDM_hurdle(IN,Res,EO,OO);
     Rhc = CDM_post(Rhc,struct('NSim',100,'Display',0));
@@ -359,6 +360,41 @@ if ok
         Ro.exitf,gammainc(exp(Xa(far,:)*Ro.bhat),12,'lower'),stepSE,mat2str(Ro.std',3),mat2str(seRef',3));
 end
 report('censored Poisson with an outlier at the censoring point',ok,detail);
+
+%% Hurdle with Negative Binomial counts, started from a stale backup
+% B_backup holds the estimates of an NB model on the full sample, zeros included - what
+% it holds after such a model was estimated with Display = 1. The optimizer's first step
+% from there overflows exp(), and the run used to stop with "returned NaN".
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',part.*Ytp,'MissingInd',zeros(n,1));
+    EO = struct('NP',n,'NCT',1,'Display',0,'NB',1,'ProjectName','hurdlefile', ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rfull = CDM(IN,Res,EO,OO);
+    B_backup = [];
+    Rhclean = CDM_hurdle(IN,Res,EO,OO);
+    B_backup = Rfull.bhat;
+    Rhstale = CDM_hurdle(IN,Res,EO,OO);
+    B_backup = [];
+    dStale = max(abs(Rhstale.Count.bhat-Rhclean.Count.bhat)./Rhclean.Count.std);
+    ok = abs(Rhstale.LL-Rhclean.LL) < 1e-4 && dStale < 1e-2;
+    detail = sprintf('LL %.4f from the stale backup, %.4f from a clean start; estimates %.1e s.e. apart', ...
+        Rhstale.LL,Rhclean.LL,dStale);
+catch ME
+    detail = ME.message; B_backup = [];
+end
+report('hurdle NB started from a stale B_backup',ok,detail);
+
+% the trips part is saved under a name of its own, not under that of a plain NB model
+ok = false; detail = '';
+if exist('Rhclean','var') == 1 && isfield(Rhclean,'Count') && isfield(Rhclean.Count.EstimOpt,'OutputFilePrefix')
+    ok = strcmp(Rhclean.Count.EstimOpt.OutputFilePrefix,'HURDLE_NB_results_hurdlefile');
+    detail = ['file name ' Rhclean.Count.EstimOpt.OutputFilePrefix '.xlsx'];
+end
+report('hurdle trips part has a workbook name of its own',ok,detail);
 
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
