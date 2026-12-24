@@ -738,6 +738,29 @@ end
 report('A20','censored NB: an overflowing trial point is survived',ok,false,detail);
 
 
+%% A21 - a log-likelihood below that of the constants-only model is flagged
+% From ln(alpha) = -25 the NB2 stays at the Poisson boundary, where the gradient for
+% ln(alpha) is zero; the Hessian is singular there, so the Newton step cannot tell.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(1,1./(1+Lam)); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1;
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    warnState = warning; warning('off','hessianInverse:IllConditioned'); warning('off','CDM:NotConverged');
+    lastwarn(''); B_backup = [];
+    R = CDM(IN,Res,EO,quietOptim(OO)); [~,idGood] = lastwarn;
+    Res.NB.b0 = [1;-0.6;-25]; lastwarn('');
+    Rb = CDM(IN,Res,EO,quietOptim(OO)); [~,idBad] = lastwarn;
+    warning(warnState);
+    ok = isempty(idGood) && (strcmp(idBad,'CDM:NotConverged') || abs(Rb.LL-R.LL) < 1e-3);
+    detail = sprintf('LL %.2f from ln(alpha) = -25 (constants only %.2f, maximum %.2f): %s',Rb.LL,Rb.stats(2),R.LL,idBad);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A21','a fit below the constants-only model is flagged',ok,false,detail);
+
+
 %% A25 - consumer surplus of a travel cost coefficient that is held fixed
 ok = true; detail = '';
 try

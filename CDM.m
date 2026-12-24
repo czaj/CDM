@@ -699,6 +699,15 @@ else
     LL0 = [];
 end
 
+% The Newton step (CDM:NotConverged above) is not available when the Hessian is not positive
+% definite, and that is where the worst failures end. A model with a constant cannot fit
+% worse than the constants-only model, so a lower log-likelihood is not a maximum either.
+if ~isempty(LL0) && all(EstimOpt.BActive == 1) && any(all(INPUT.Xa == INPUT.Xa(1,:),1)) && Results.LL < LL0 - max(1e-3,1e-8*abs(LL0))
+    warning('CDM:NotConverged',['%s: the log-likelihood (%.6g) is below that of the constants-only model (%.6g), exit flag %d. ', ...
+        'The estimates are not at the maximum - supply better starting values and estimate again - or Results_old.CDM0 belongs to ', ...
+        'another model or sample (call DataCleanCDM again).'],ModelTag,Results.LL,LL0,Results.exitf);
+end
+
 if ~isempty(LL0)
     % slot 4 is Ben-Akiva-Lerman's pseudo-R2, which is not defined for count models
     Results.stats = [Results.LL; LL0; 1-Results.LL/LL0; NaN; ((2*EstimOpt.Params-2*Results.LL))/EstimOpt.NObs; ((log(EstimOpt.NObs)*EstimOpt.Params-2*Results.LL))/EstimOpt.NObs; EstimOpt.NObs; EstimOpt.NP; EstimOpt.Params];
