@@ -142,7 +142,8 @@ Head = {Results.Model,subtitle};
 Results.EstimOpt = O;
 if isfield(O,'OutputLogFile'), Results.output_txt = O.OutputLogFile; end
 if ~isfield(Results,'EstimationSeconds'), Results.EstimationSeconds = NaN; end
-[Results.R_out,Results.OutputXLSX] = genOutput(O,Results,Head,Tail,Names,template,template,Heads,template);
+[Results.R_out,Results.OutputXLSX,Results.OutputLog] = genOutput(O,Results,Head,Tail,Names,template,template,Heads,template);
+Results.OutputFile = Results.OutputXLSX; % the name used by all estimators; OutputXLSX is kept for older scripts
 Results.OutputNames = Names;
 Results.OutputBlocks = template;
 

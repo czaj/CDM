@@ -915,7 +915,7 @@ if EstimOpt.Display ~= 0
             EstimOpt.NoSigRows.DetailsNB = 1;
         end
     end
-    Results.R_out = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
+    [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);
 end
 end
 
