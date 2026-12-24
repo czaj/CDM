@@ -165,6 +165,12 @@ if ~isempty(Rh)
 end
 report('hurdle log-likelihood separates cleanly',ok,detail);
 
+% both exit flags are at the top level of the result, participation first
+ok = ~isempty(Rh) && isfield(Rh,'exitf') && isequal(Rh.exitf,[Rh.Binary.exitf,Rh.Count.exitf]);
+detail = '';
+if ok, detail = ['exitf = ' mat2str(Rh.exitf)]; end
+report('hurdle result has the exit flags of both parts',ok,detail);
+
 % the null of a hurdle model is the observed share of participants plus a
 % constants-only zero-truncated count fitted to the participants
 ok = false; detail = '';

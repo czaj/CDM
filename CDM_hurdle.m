@@ -32,6 +32,9 @@ function Results = CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)
 % in the zero-inflation slot (P = 1-q), so CDM_post and CDM_compare work on it
 % unchanged. Expected trips are P*E[Y|Y>0], which is what CDM_EY already returns
 % for this combination.
+% The two parts are in Results.Binary and Results.Count (the latter a complete CDM
+% result, with its diagnostics); Results.exitf holds both exit flags, participation
+% first.
 %
 % See also CDM, CDM_post, CDM_compare, CDM_EY
 %
@@ -201,6 +204,7 @@ Results.std = sqrt(diag(Results.ihess));
 Results.R = [Results.bhat,Results.std,pv(Results.bhat,Results.std)];
 
 Results.LL = Results.Binary.LL + Results.Count.LL;
+Results.exitf = [Results.Binary.exitf,Results.Count.exitf]; % participation, trips: both optimizations have to have ended well
 Results.LLdetailed = zeros(n,1);
 Ph = participationProb(dhat,Xh,useProbit);
 Results.LLdetailed(~keep) = W(~keep).*log(max(1-Ph(~keep),realmin));
