@@ -328,6 +328,38 @@ catch ME
 end
 report('hurdle with censored counts: count fit on the censored cells',ok,detail);
 
+%% Right censoring with an outlier at the censoring point
+% One respondent with a small fitted mean reports "12 or more" trips. The gradient of
+% that cell used to be rounding noise divided by a probability of 1e-14: the optimizer
+% stopped short of the maximum and the standard errors came out thousands of times too
+% small. Checked against the same likelihood written with gammainc.
+Yo = min(poissrnd(Lam),12);
+[~,far] = min(Lam);
+Yo(far) = 12;
+[Ro,erro] = fitCDM(Yo,struct('Censored',12));
+ok = isempty(erro); detail = erro;
+if ok
+    nllRef = @(b) -sum((Yo < 12).*(Yo.*(Xa*b)-exp(Xa*b)-gammaln(Yo+1)) + ...
+        (Yo >= 12).*log(gammainc(exp(Xa*b),12,'lower')));
+    k = numel(Ro.bhat); h = 1e-4*max(1,abs(Ro.bhat));
+    gRef = zeros(k,1); Href = zeros(k);
+    for j = 1:k
+        ej = zeros(k,1); ej(j) = h(j);
+        gRef(j) = (nllRef(Ro.bhat+ej)-nllRef(Ro.bhat-ej))/(2*h(j));
+        for q = 1:k
+            eq = zeros(k,1); eq(q) = h(q);
+            Href(j,q) = (nllRef(Ro.bhat+ej+eq)-nllRef(Ro.bhat+ej-eq)-nllRef(Ro.bhat-ej+eq)+nllRef(Ro.bhat-ej-eq))/(4*h(j)*h(q));
+        end
+    end
+    seRef = sqrt(diag(inv((Href+Href')/2)));
+    stepSE = max(abs(Href\gRef)./seRef); % distance to the maximum, in standard errors
+    ok = Ro.exitf == 1 && abs(Ro.LL+nllRef(Ro.bhat)) < 1e-6 && stepSE < 1e-2 && ...
+        max(abs(Ro.std-seRef)./seRef) < 1e-2;
+    detail = sprintf('exit flag %d, P(Y>=12) of the outlier %.1e, Newton step %.1e s.e., s.e. %s (reference %s)', ...
+        Ro.exitf,gammainc(exp(Xa(far,:)*Ro.bhat),12,'lower'),stepSE,mat2str(Ro.std',3),mat2str(seRef',3));
+end
+report('censored Poisson with an outlier at the censoring point',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0

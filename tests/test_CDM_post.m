@@ -143,11 +143,14 @@ ok = false; detail = '';
 if ~isempty(Rpoiss)
     try
         stateBefore = rng; % no reseeding here: the checks below keep their own draws
-        Rrep = CDM_post(Rpoiss,struct('NSim',300,'Display',0));
+        % another NSim than above: the stream was left in the state that NSim = 300 leads
+        % to, and seeding it the same way again would end in that very state
+        Rrep = CDM_post(Rpoiss,struct('NSim',250,'Display',0));
         stateAfter = rng;
-        ok = isequal(stateBefore,stateAfter) && isequal(Rrep.CS.PerTrip,Rpoiss.CS.PerTrip);
+        Rrep2 = CDM_post(Rpoiss,struct('NSim',250,'Display',0));
+        ok = isequal(stateBefore,stateAfter) && isequal(Rrep.CS.PerTrip,Rrep2.CS.PerTrip);
         detail = sprintf('stream restored %d, same intervals on a second call %d', ...
-            isequal(stateBefore,stateAfter),isequal(Rrep.CS.PerTrip,Rpoiss.CS.PerTrip));
+            isequal(stateBefore,stateAfter),isequal(Rrep.CS.PerTrip,Rrep2.CS.PerTrip));
     catch ME
         detail = ME.message;
     end
