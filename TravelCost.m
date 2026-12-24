@@ -91,8 +91,8 @@ else
     timeValued = time;
 end
 
-if any(dist < 0) || any(timeValued < 0) || any(wage < 0)
-    error('TravelCost: distance, time and wage must be non-negative')
+if any(dist < 0) || any(timeValued < 0) || any(wage < 0) || any(costPerKm < 0)
+    error('TravelCost: distance, time, wage and cost per km must be non-negative')
 end
 
 Money = dist.*costPerKm;
