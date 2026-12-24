@@ -228,6 +228,33 @@ catch ME
 end
 report('full_or_zero requires its indicator',ok,detail);
 
+%% Hurdle with NB-P counts
+% the participation block sits behind the power P, and post-estimation has to find it there
+ok = false; detail = '';
+try
+    B_backup = [];
+    Ytp = nbinrnd(thP,thP./(thP+Lam));
+    while any(Ytp == 0)
+        i0 = Ytp == 0;
+        Ytp(i0) = nbinrnd(thP(i0),thP(i0)./(thP(i0)+Lam(i0)));
+    end
+    IN = struct('Xa',Xa,'Y',part.*Ytp,'MissingInd',zeros(n,1));
+    EO = struct('NP',n,'NCT',1,'Display',0,'NB',1,'NBtype',3, ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rhp = CDM_hurdle(IN,Res,EO,OO);
+    Rhp = CDM_post(Rhp,struct('NSim',100,'Display',0));
+    Pfit = 1./(1+exp(-Xa*Rhp.Binary.bhat));
+    eyOwn = Pfit.*CDM_EY(Rhp.Count.bhat,Xa,ones(n,1),zeros(n,0),Rhp.Count.EstimOpt);
+    ok = max(abs(Rhp.EY-eyOwn)./eyOwn) < 1e-10 && abs(sum(Rhp.CountFit.Predicted)-1) < 0.02;
+    detail = sprintf('E[Y] %.4f (P*E[Y|Y>0] %.4f, sample %.4f), predicted frequencies sum to %.4f', ...
+        mean(Rhp.EY),mean(eyOwn),mean(IN.Y),sum(Rhp.CountFit.Predicted));
+catch ME
+    detail = ME.message;
+end
+report('hurdle with NB-P counts: post-estimation',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0

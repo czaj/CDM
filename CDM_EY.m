@@ -59,7 +59,9 @@ switch EstimOpt.Truncated
 end
 
 if EstimOpt.Zinf == 1
-    bzinf = b(NVarA+EstimOpt.NVarNB+1:NVarA+EstimOpt.NVarNB+EstimOpt.NVarZinf);
+    % NB-P keeps its power P between the alpha block and the inflation block (cf. LL_CDM)
+    nExtra = double(EstimOpt.NB == 1 && isfield(EstimOpt,'NBtype') && isequal(EstimOpt.NBtype,3));
+    bzinf = b(NVarA+EstimOpt.NVarNB+nExtra+1:NVarA+EstimOpt.NVarNB+nExtra+EstimOpt.NVarZinf);
     if isfield(EstimOpt,'probit') && EstimOpt.probit == 1
         q = normcdf(Xzinf*bzinf);
     else

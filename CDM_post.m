@@ -178,7 +178,7 @@ Pk = zeros(numel(kk),1);
 EOk = EO;
 if isHurdle % LL_CDM would apply inflation to a truncated density; P(0) = 1-P
     EOk.Zinf = 0;
-    bzinf = b(EO.NVarA+EO.NVarNB+1:end);
+    bzinf = b(end-EO.NVarZinf+1:end); % the participation block is last, also after the P of NB-P
     if isfield(EO,'probit') && EO.probit == 1
         Ppart = 1-normcdf(IN.Xzinf*bzinf);
     else

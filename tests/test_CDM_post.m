@@ -75,6 +75,17 @@ yb = nbinrnd(th,th/(th+lam),m,1);
 idx = randsample(m,m,true,yb);
 checkEY('E*[Y] stratified NB',En2,bn,yb(idx));
 
+% Zero-inflated NB-P: the power P sits between the alpha block and the inflation
+% block, so the inflation parameters have to be read past it
+Pz = 1.3; qz = 0.3;
+Ez = En; Ez.NBtype = 3; Ez.Zinf = 1; Ez.NVarZinf = 1;
+thz = lam^(2-Pz)*th; % theta = lambda^(2-P)/alpha, with alpha = 1/th
+bz = [log(lam);-log(th);Pz;log(qz/(1-qz))];
+yz = nbinrnd(thz,thz/(thz+lam),m,1).*(rand(m,1) >= qz);
+Ehat = CDM_EY(bz,Xa1,Xnb1,ones(1,1),Ez);
+rel = abs(Ehat-mean(yz))/mean(yz);
+report('E[Y] zero-inflated NB-P',rel < 0.01,sprintf('formula %.4f vs Monte Carlo %.4f (%.2f%%)',Ehat,mean(yz),100*rel));
+
 %% Consumer surplus recovered on simulated data
 rng(777)
 n = 4000;
