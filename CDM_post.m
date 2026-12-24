@@ -17,9 +17,15 @@ function Results = CDM_post(Results,EstimOpt)
 % Adds to Results:
 %   EY          expected trips per observation, at the estimates
 %   CS          consumer surplus per trip and per person, with delta-method and
-%               Krinsky-Robb intervals, plus the sample aggregate
+%               Krinsky-Robb intervals, plus the sample aggregate:
+%                 CS.PerTrip        [value, delta-method s.e., lower, median, upper]
+%                 CS.PerPerson      [value, NaN, lower, median, upper]
+%                 CS.PerTripFieller [lower, upper], the interval on beta inverted
+%                 CS.EYmean, CS.EYsim  mean E[Y] and its [lower, median, upper]
+%               lower, median and upper are Krinsky-Robb quantiles at CIlevel
 %   Margins     average marginal effects on E[Y] and elasticities, with
-%               Krinsky-Robb standard errors
+%               Krinsky-Robb standard errors: Margins.AME and Margins.Elasticity
+%               are [value, s.e.] per column of Xa, Margins.Names the labels
 %   CountFit    observed against predicted count frequencies and a Pearson
 %               chi-square with its degrees of freedom and p-value
 %

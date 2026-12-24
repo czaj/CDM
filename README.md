@@ -38,7 +38,7 @@ All three Negative Binomial parameterisations are the same likelihood with θ = 
 
 ## Getting started
 
-Add the `CDM` and [`Tools`](https://github.com/czaj/Tools) folders to your Matlab path. **`Tools` is a hard dependency** — CDM carries no output code of its own, so the printed tables, the `.xls` export, the numerical differentiation and the Hessian diagnostics all come from `Tools`, exactly as in the [`DCE`](https://github.com/czaj/DCE) package.
+Add the `CDM` and [`Tools`](https://github.com/czaj/Tools) folders to your Matlab path. **`Tools` is a hard dependency** — CDM carries no output code of its own, so the printed tables, the `.xlsx` export, the numerical differentiation and the Hessian diagnostics all come from `Tools`, exactly as in the [`DCE`](https://github.com/czaj/DCE) package.
 
 ```matlab
 addpath('...\CDM')
@@ -80,11 +80,11 @@ Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Three things make a batch run predictable:
 
 - set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and an existing file is overwritten);
-- clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): the optimizer keeps its last iterate there and `CDM` starts from it whenever its length matches the new model;
+- clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): a run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless starting values are supplied (`Results.<model>.b0`);
 - with `EstimOpt.Display = 0` nothing is printed and no file is written — the returned structure is the only result;
 - bring the explanatory variables to a similar order of magnitude. A travel cost in thousands of units means a coefficient of the order 1e-4, and the optimizer then stops early: `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`), and `Results.exitf` is worth a look whenever it is not 1.
 
-Input that cannot be right is refused with an identifier a script can test for: `CDM:SampleSize` (rows of `Y` against `NP*NCT`), `CDM:Options` (`Truncated`, `Zinf`, `Censored` outside their range), `CDM:Weights` (weights that differ within a respondent), `CDM:RankDeficientDesign`. Variable names may be cell arrays of character vectors or string arrays. `INPUT.Xzinf` is ignored when `Zinf = 0`; `INPUT.Xnb`, on the other hand, switches the model to Negative Binomial even when `NB = 0` — remove it from `INPUT` for a Poisson model.
+Input that cannot be right is refused with an identifier a script can test for: `CDM:SampleSize` (rows of `Y` against `NP*NCT`), `CDM:Options` (`Truncated`, `Zinf`, `Censored` outside their range), `CDM:Weights` (weights that differ within a respondent), `CDM:RankDeficientDesign`, `CDM:StartingValues` (the log-likelihood is not finite at the starting values). Variable names may be cell arrays of character vectors or string arrays. `INPUT.Xzinf` is ignored when `Zinf = 0`; `INPUT.Xnb`, on the other hand, switches the model to Negative Binomial even when `NB = 0` — remove it from `INPUT` for a Poisson model.
 
 [AGENTS.md](AGENTS.md) has a complete example and the rules for AI coding agents.
 

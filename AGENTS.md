@@ -40,7 +40,7 @@ Estimates are in `Results.NB.bhat`, standard errors in `.std`, p-values in `.R(:
 - Set `EstimOpt.OutputDir` yourself. The default is an `output` folder next to the calling script, which depends on how the script was started.
 - `DataCleanCDM` also starts a text log of the screen output in `OutputDir` (`EstimOpt.SaveTxtOutput = 0` switches it off).
 - With `EstimOpt.Display = 0` nothing is printed and no file is written; the returned structure is the only result.
-- `CDM_hurdle` prints the combined table on screen only; the `.xlsx` written during a hurdle run holds the count part. `CDM_post` and `CDM_compare` print and return, they write no file.
+- `CDM_hurdle` prints the combined table on screen only; the workbook written during a hurdle run, `HURDLE_<tag>_results[_<ProjectName>].xlsx`, holds the trips part. `CDM_post` and `CDM_compare` print and return, they write no file.
 
 ## Telling the user where the results are
 
@@ -50,12 +50,12 @@ After you estimate a model for the user, always tell the user where the results 
 
 - Always call `DataCleanCDM` first and pass its four outputs on. `EstimOpt.NP` (respondents) and `EstimOpt.NCT` (observations per respondent, 1 for a cross-section) are required, and `INPUT.Y` must have `NP*NCT` rows.
 - `DataCleanCDM` returns a fresh `Results` holding the constants-only model `CDM0`. To keep several models, copy it into your own structure: `[INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt); Results.CDM0 = Res0.CDM0;`. Call `DataCleanCDM` again whenever the model family or the sample changes, so that the pseudo-R2 refers to the right constants-only model.
-- Clear the global `B_backup` before every model (`global B_backup; B_backup = [];`). A run with `Display = 1` keeps the optimizer's last iterate there, and `CDM` starts from it whenever its length matches the new model - also in preference to starting values you supply.
+- Clear the global `B_backup` before every model (`global B_backup; B_backup = [];`). A run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless you supply starting values.
 - Constants: put your own into `Xa`; do not put one into `Xnb`, `Xzinf` or `Xh` (it is added, and a supplied one is dropped).
 - Bring the explanatory variables to a similar order of magnitude (a travel cost in thousands of units gives a coefficient of the order 1e-4 and an optimizer that stops early). After every estimation check that `Results.exitf` is 1 (2 and 5 need a look at the log) and that no warning `CDM:NotConverged` was raised; `Results.diagnostics.MaxNewtonStepSE` should be far below 0.1.
 - One `INPUT` reused for several models: `INPUT.Xzinf` is ignored when `Zinf = 0`, but `INPUT.Xnb` switches the model to Negative Binomial even when `NB = 0`. Remove `Xnb` from `INPUT` before a Poisson model.
 - Weights (`INPUT.W`) are per respondent and are rescaled to unit mean. The default standard errors then are still the inverse-Hessian ones: say so when you report a weighted model, and use robust standard errors only when the user asks for them.
-- Errors that mean "the input cannot be right" have identifiers: `CDM:SampleSize`, `CDM:Options`, `CDM:Weights`, `CDM:RankDeficientDesign`. Do not work around them with `AllowRankDeficient` or by changing the data silently; tell the user.
+- Errors that mean "the input cannot be right" have identifiers: `CDM:SampleSize`, `CDM:Options`, `CDM:Weights`, `CDM:RankDeficientDesign`, `CDM:StartingValues`. Do not work around them with `AllowRankDeficient` or by changing the data silently; tell the user.
 - Starting values: `Results.<tag>.b0 = [...]` before the call (same tag as above). Equality restrictions: `EstimOpt.BActive` with 0 for a parameter held at its starting value.
 - `Truncated = 1` or `2` needs a sample without zeros; `Zinf = 1` cannot be combined with truncation - use `CDM_hurdle(INPUT,Results,EstimOpt,OptimOpt)` (with `Truncated = 0` in `DataCleanCDM`, the data contain the zeros).
 - A Negative Binomial model on data without overdispersion ends with a very negative `ln alpha` without a standard error and the Poisson log-likelihood. Report the Poisson model then; `CDM_compare(Results.POISS,Results.NB)` is the test.
