@@ -145,6 +145,52 @@ for NBpair = [0 2; 1 2; 1 1; 1 3]' % NB and NBtype; NBtype is irrelevant for Poi
     end
 end
 
+%% The censored cell far in the upper tail
+% Observations at the censoring point with a small fitted mean - outliers with many
+% trips. Value and gradient against the tail probability in closed form: gammainc for
+% Poisson, betainc for the Negative Binomial (under stratification Y-1 has theta+1).
+% The sums over k < C lose everything there: gradients of 1e15 and more where 29 is
+% right, and under NB with stratification a log-probability stuck near -36 or -Inf.
+Ct = 30;
+XaT = [ones(6,1),[2.6;1.2;0;-1.5;-3;1]]; % lambda from 13 down to 0.05 at the censoring point
+YT = [Ct;Ct;Ct;Ct;Ct;3];                 % the last row is below it
+if verbose
+    fprintf('\n%-4s %-5s %-4s %13s %13s   %s\n','NB','type','Trun','rel. err LL','rel. err g','censored cell in the tail');
+end
+for NBpair = [0 2; 1 2; 1 1; 1 3]'
+    for Truncated = [0 1 2]
+        EstimOpt = struct('NB',NBpair(1),'Zinf',0,'Truncated',Truncated,'Censored',Ct, ...
+            'NVarA',2,'NVarNB',NBpair(1),'NVarZinf',0,'RealMin',0,'NBtype',NBpair(2));
+        b = [0;1]; XnbT = zeros(6,0);
+        if NBpair(1) == 1
+            b = [b;log(0.5)]; XnbT = ones(6,1); %#ok<AGROW>
+            if NBpair(2) == 3, b = [b;1.4]; end %#ok<AGROW>
+        end
+        status = 'ok';
+        try
+            [fT,gT] = LL_CDM(YT,XaT,XnbT,zeros(6,0),EstimOpt,b);
+            ref = tailReference(b,XaT(1:5,:),NBpair(1),NBpair(2),Truncated,Ct);
+            gRef = zeros(5,numel(b));
+            for j = 1:numel(b)
+                bp = b; bp(j) = bp(j)+1e-6; bm = b; bm(j) = bm(j)-1e-6;
+                gRef(:,j) = (tailReference(bp,XaT(1:5,:),NBpair(1),NBpair(2),Truncated,Ct) - ...
+                    tailReference(bm,XaT(1:5,:),NBpair(1),NBpair(2),Truncated,Ct))/2e-6;
+            end
+            errV = max(abs(fT(1:5)-ref)./abs(ref));
+            errG = max(max(abs(gT(1:5,:)-gRef)./max(abs(gRef),1e-6)));
+            if ~(isreal(fT) && all(isfinite(fT)) && errV < 1e-8 && errG < tol)
+                status = 'FAIL';
+            end
+        catch ME
+            errV = NaN; errG = NaN; status = ['FAIL: ' ME.message];
+        end
+        if strcmp(status,'ok'), nPass = nPass + 1; else, nFail = nFail + 1; end
+        if verbose
+            fprintf('%-4d %-5d %-4d %13.3e %13.3e   %s\n',NBpair(1),NBpair(2),Truncated,errV,errG,status);
+        end
+    end
+end
+
 if verbose
     fprintf('\ntest_CDM_gradients: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
 end
@@ -166,5 +212,30 @@ for i = 1:size(KNOWN,1)
         note = KNOWN{i,7};
         return
     end
+end
+end
+
+
+function r = tailReference(b,Xa,NB,NBtype,Truncated,C)
+% tailReference returns -log P(Y >= C) per row, in closed form.
+lam = exp(Xa*b(1:2));
+if NB == 0
+    switch Truncated
+        case 0, r = -log(gammainc(lam,C,'lower'));
+        case 1, r = -log(gammainc(lam,C,'lower')) + log(-expm1(-lam));
+        case 2, r = -log(gammainc(lam,C-1,'lower')); % Y-1 is Poisson
+    end
+    return
+end
+switch NBtype
+    case 2, th = exp(-b(3))*ones(size(lam));
+    case 1, th = lam*exp(-b(3));
+    case 3, th = lam.^(2-b(4))*exp(-b(3));
+end
+x = lam./(th+lam);
+switch Truncated
+    case 0, r = -log(betainc(x,C,th));
+    case 1, r = -log(betainc(x,C,th)) + log(-expm1(th.*log1p(-x)));
+    case 2, r = -log(betainc(x,C-1,th+1)); % Y-1 is Negative Binomial with theta+1
 end
 end

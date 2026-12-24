@@ -213,6 +213,14 @@ elseif NB == 1
             %if Y= C
             ftmp = 1 - sum(exp(gammaln(ctheta+vec)- gammaln(ctheta) - gammaln(vec+1)...
                 - ctheta.*cfit2 + vec .* cfit - (ctheta+vec).*log(ctheta+exp(cfit)) + log(vec) - cfit),2);
+            % Far in the upper tail this difference is rounding noise: it bottoms out near
+            % 1e-16 (a log of -36 where -48 or -100 is right) or falls to zero. Y-1 is
+            % Negative Binomial with theta+1 and the same success probability, so the tail
+            % is an incomplete beta here as well.
+            tailC = ftmp < 1e-8;
+            if any(tailC) && Censored > 1
+                ftmp(tailC) = betainc(cLam1(tailC)./(cTh1(tailC)+cLam1(tailC)),Censored-1,cTh1(tailC)+1);
+            end
 
             if RealMin == 0
                 f(iC) = log(ftmp);
@@ -315,6 +323,12 @@ if nargout == 2
                 cLam = Lam(iC,:);
                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored,1))-vec),2);
                 gtmp = gtmp./ftmp;
+                % Far in the upper tail the sum above is rounding noise divided by a tiny
+                % ftmp (1e15 and more where the derivative is 29). It telescopes to C*f(C).
+                tailC = ftmp < 1e-8;
+                if any(tailC)
+                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - log(ftmp(tailC)));
+                end
 
                 g(iC,:) = gtmp.*cXa;
 
@@ -329,6 +343,10 @@ if nargout == 2
 
                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored-1,1))-vec),2);
                 gtmp = gtmp./ftmp;
+                tailC = ftmp < 1e-8; % as above; here the sum telescopes to (C-1)*f(C-1)
+                if any(tailC)
+                    gtmp(tailC) = exp((Censored-1)*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored-1) - log(ftmp(tailC)));
+                end
 
                 g(iC,:) = gtmp.*cXa;
                 g = -g;
@@ -346,7 +364,12 @@ if nargout == 2
                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .*(cLam(:,ones(Censored,1))-vec),2);
 %                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored,1))-vec),2);
 %                 ftmp = (1 - sum(exp(vec.*fitc - clam - gammaln(vec+1)),2))./(1 - exp(-clam));
-                gtmp = gtmp./ftmp  - truncation_correction(iC,:);
+                gtmp = gtmp./ftmp;
+                tailC = ftmp < 1e-8; % as above
+                if any(tailC)
+                    gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - log(ftmp(tailC)));
+                end
+                gtmp = gtmp - truncation_correction(iC,:);
 
                 g(iC,:) = gtmp.*cXa;
 
@@ -430,6 +453,7 @@ if nargout == 2
                 % Y=C: d log ftmp / d s = theta * sum_k P*(k)*dlnf_ds / ftmp
                 gtmp = ctheta(:,1).*sum(pk.*dlnf_ds,2)./ftmp;
                 dTheta(iC) = gtmp;
+                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,true);
 
             else % Truncated == 0 or 1 - the censored cell mixes the plain NB masses
                 % d log ftmp / d beta = u * sum_k f(k)*(lambda-k) / ftmp
@@ -439,6 +463,7 @@ if nargout == 2
                 % d log ftmp / d s = theta * sum_k f(k)*dlnf_ds / ftmp
                 gtmp = ctheta(:,1).*sum(fk.*dlnf_ds,2)./ftmp;
                 dTheta(iC) = gtmp;
+                [g(iC,:),dTheta(iC)] = censoredTail(g(iC,:),dTheta(iC),ftmp,Xa(iC,:),ctheta(:,1),clam(:,1),cfit(:,1),Censored,false);
 
                 if Truncated == 1
                     % The zero-truncation correction -log(1-u^theta) has the same form
@@ -490,3 +515,37 @@ if nargout == 2
 end
 
 
+function [gC,dThetaC] = censoredTail(gC,dThetaC,ftmp,XaC,th,lam,fit,C,stratified)
+% censoredTail recomputes the derivatives of the censored cell, log P(Y >= C), of a
+% Negative Binomial model for the observations where that probability is tiny. The sums
+% over k < C used for the others are then rounding noise divided by a very small number:
+% 1e6 and more where the derivative is 25.
+%   beta        the sum telescopes to the derivative of an incomplete beta,
+%               C*f(C)/P(Y >= C), or its size-biased counterpart under stratification
+%   dispersion  sum_{k<C} f(k)*dlnf_ds(k) = -sum_{k>=C} f(k)*dlnf_ds(k), because the
+%               masses sum to one; the upper sum does not cancel against anything
+% gC is the derivative with respect to beta at fixed theta (times Xa), dThetaC the
+% derivative with respect to s = Xnb*gamma - the same quantities as in the main function.
+tail = find(ftmp < 1e-8 & ftmp > 0);
+if isempty(tail)
+    return
+end
+u = th./(th+lam);
+logx = fit - log(th+lam); % log of lambda/(theta+lambda)
+for i = tail'
+    if stratified
+        logNum = gammaln(C+th(i)) - gammaln(C-1) - gammaln(th(i)+1) + (C-1)*logx(i) + (th(i)+1)*log(u(i));
+    else
+        logNum = gammaln(C+th(i)) - gammaln(C) - gammaln(th(i)) + C*logx(i) + th(i)*log(u(i));
+    end
+    gC(i,:) = exp(logNum - log(ftmp(i))).*XaC(i,:);
+
+    nTerms = min(ceil(log(1e-20)/logx(i)) + 50,2e5); % the terms fall off like x^k
+    k = C + (0:nTerms);
+    logf = gammaln(th(i)+k) - gammaln(th(i)) - gammaln(k+1) + th(i)*log(u(i)) + k*logx(i);
+    if stratified
+        logf = logf + log(k) - fit(i); % P*(k) = k*f(k)/lambda
+    end
+    dlnf_ds = psi(th(i)+k) - psi(th(i)) + log(u(i)) + 1 - u(i) - k/(th(i)+lam(i));
+    dThetaC(i) = -th(i)*sum(exp(logf - log(ftmp(i))).*dlnf_ds);
+end
