@@ -297,6 +297,197 @@ end
 report('B8/B16','likelihood finite at extreme theta and lambda',ok,false,detail);
 
 
+%% A1 - EstimOpt.StepTolerance must reach the optimizer
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.StepTolerance = 1e-9;
+    [~,~,~,OO] = DataCleanCDM(INPUT,EstimOpt);
+    ok = OO.StepTolerance == 1e-9;
+    detail = sprintf('OptimOpt.StepTolerance = %g',OO.StepTolerance);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A1','EstimOpt.StepTolerance reaches the optimizer',ok,false,detail);
+
+
+%% A2 - the documented three-argument call
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    OO = quietOptim(OO);
+    B_backup = []; R4 = CDM(IN,Res,EO,OO);
+    B_backup = []; R3 = CDM(IN,EO,OO);
+    ok = isequal(R3.bhat,R4.bhat) && isequal(R3.std,R4.std) && isempty(R3.stats);
+    detail = sprintf('same estimates as the four-argument call %d, stats empty %d', ...
+        isequal(R3.bhat,R4.bhat),isempty(R3.stats));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A2','CDM(INPUT,EstimOpt,OptimOpt) runs without earlier results',ok,false,detail);
+
+
+%% A3 - NumGrad = 1 must not change the standard errors
+% The Hessian retained from optimization differences the gradient it is given; with
+% a numerical gradient the standard errors were off by tens of percent.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(2,2./(2+Lam)); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1;
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    Ra = CDM(IN,Res,EO,quietOptim(OO));
+    B_backup = [];
+    EstimOpt.NumGrad = 1;
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    Rn = CDM(IN,Res,EO,quietOptim(OO));
+    rel = max(abs(Rn.std-Ra.std)./Ra.std);
+    ok = rel < 1e-3 && max(abs(Rn.bhat-Ra.bhat)) < 1e-4;
+    detail = sprintf('max rel. difference of s.e. %.2g, HessEstFix used %d',rel,Rn.EstimOpt.HessEstFix);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A3','NumGrad = 1 gives the same standard errors',ok,false,detail);
+
+
+%% A4 - ConstVarActive = 1 (fmincon) against the BActive route (fminunc)
+% Both hold the parameters with BActive = 0 at their initial values.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.BActive = [1 0];
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    Res.POISS.b0 = [0.8;-0.5];
+    Ru = CDM(IN,Res,EO,quietOptim(OO));
+    B_backup = [];
+    EstimOpt.ConstVarActive = 1;
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    Res.POISS.b0 = [0.8;-0.5];
+    Rc = CDM(IN,Res,EO,quietOptim(OO));
+    ok = abs(Rc.bhat(2)+0.5) < 1e-8 && abs(Ru.bhat(2)+0.5) < 1e-12 && ...
+        abs(Rc.bhat(1)-Ru.bhat(1)) < 1e-4 && abs(Rc.std(1)-Ru.std(1))/Ru.std(1) < 1e-2 && isnan(Rc.std(2));
+    detail = sprintf('b = [%.5f %.5f] (fminunc route [%.5f %.5f]), s.e. %.5f (%.5f)', ...
+        Rc.bhat(1),Rc.bhat(2),Ru.bhat(1),Ru.bhat(2),Rc.std(1),Ru.std(1));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A4','ConstVarActive = 1 agrees with the BActive route',ok,false,detail);
+
+
+%% A5 - the footer keeps the Hessian diagnostics next to the descriptive statistics
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1;
+    EstimOpt.NamesA = {'Cons';'Travel cost'}; EstimOpt.TC_par_index = 2;
+    B_backup = [];
+    [IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt);
+    R = CDM(IN,Res,EO,quietOptim(OO));
+    labels = R.R_out(:,1);
+    labels = labels(cellfun(@ischar,labels));
+    want = {'Median SE(BHHH)/SE(H)','Min eigenvalue of H','Max abs. gradient', ...
+        'Max Newton step (SE)','Parameters without SE','Descriptive statistics'};
+    ok = all(ismember(want,labels));
+    detail = sprintf('%d of %d footer labels present',sum(ismember(want,labels)),numel(want));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A5','descriptive statistics do not overwrite the diagnostics',ok,false,detail);
+
+
+%% A6 - a sample size that does not match NP*NCT is refused with a clear error
+ok = true; detail = '';
+try
+    id1 = ''; id2 = '';
+    try
+        DataCleanCDM(struct('Xa',Xa(1:10,:),'Y',ones(10,1)),struct('NP',n,'NCT',1,'Display',0));
+    catch ME
+        id1 = ME.identifier;
+    end
+    try
+        DataCleanCDM(struct('Xa',Xa,'Y',ones(n,1)),struct('Display',0));
+    catch ME
+        id2 = ME.identifier;
+    end
+    ok = strcmp(id1,'CDM:SampleSize') && strcmp(id2,'CDM:SampleSize');
+    detail = sprintf('wrong NP: %s, no NP/NCT: %s',id1,id2);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A6','sample size is checked against NP*NCT',ok,false,detail);
+
+
+%% A7 - the constants-only model of NB-P is the constants-only NB2
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(2,2./(2+Lam)); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1; EstimOpt.NBtype = 3;
+    B_backup = [];
+    [~,Res3] = DataCleanCDM(INPUT,EstimOpt);
+    EstimOpt.NBtype = 2;
+    [~,Res2] = DataCleanCDM(INPUT,EstimOpt);
+    ok = numel(Res3.CDM0.bhat) == 2 && abs(Res3.CDM0.LL-Res2.CDM0.LL) < 1e-8;
+    detail = sprintf('%d parameters, LL0 %.6f (NB2 %.6f)',numel(Res3.CDM0.bhat),Res3.CDM0.LL,Res2.CDM0.LL);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A7','constants-only NB-P is estimated as NB2',ok,false,detail);
+
+
+%% A8 - the Negative Binomial likelihood at the Poisson boundary
+% For ln(alpha) far below zero the NB terms used to cancel into noise: off by tens of
+% units at -30, exactly zero (a false optimum) below -37, NaN below -709.
+ok = true; detail = '';
+try
+    Y = poissrnd(Lam);
+    Ep = struct('NB',0,'Zinf',0,'Truncated',0,'Censored',0, ...
+        'NVarA',2,'NVarNB',0,'NVarZinf',0,'RealMin',0);
+    llP = -sum(LL_CDM(Y,Xa,zeros(n,0),zeros(n,0),Ep,beta));
+    worst = 0; gmax = 0;
+    for NBtype = [2 1 3]
+        En = Ep; En.NB = 1; En.NBtype = NBtype; En.NVarNB = 1;
+        for la = [-20 -30 -40 -100 -800]
+            b = [beta;la];
+            if NBtype == 3, b = [b;1.5]; end %#ok<AGROW>
+            [f,g] = LL_CDM(Y,Xa,ones(n,1),zeros(n,0),En,b);
+            worst = max(worst,abs(-sum(f)-llP));
+            gmax = max(gmax,max(abs(sum(g(:,3:end),1))));
+            if any(~isfinite(f)) || any(~isfinite(g(:))), worst = Inf; end
+        end
+    end
+    ok = worst < 1e-3 && gmax == 0;
+    detail = sprintf('max |LL - Poisson LL| = %.2g down to ln(alpha) = -800, dispersion gradient there %g',worst,gmax);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A8','NB likelihood stays at its Poisson limit near the boundary',ok,false,detail);
+
+
+%% A9 - EstimOpt.Display = 0 keeps the optimizer quiet as well
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.SaveTxtOutput = 0;
+    B_backup = [];
+    txt = evalc('[IN,Res,EO,OO] = DataCleanCDM(INPUT,EstimOpt); R = CDM(IN,Res,EO,OO);');
+    ok = isempty(strtrim(txt)) && all(isfinite(R.std));
+    detail = sprintf('%d characters printed',numel(strtrim(txt)));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A9','Display = 0 prints nothing, optimizer included',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
