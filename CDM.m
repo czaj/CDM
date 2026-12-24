@@ -161,6 +161,15 @@ if isfield(INPUT, 'Xzinf') == 0 || numel(INPUT.Xzinf) == 0
     else
         INPUT.Xzinf = zeros(size(INPUT.Y,1),0);
     end
+elseif EstimOpt.Zinf == 0
+    % Covariates of zero inflation left in INPUT (from an earlier model, say) while the
+    % model is not zero-inflated: they are not part of it. They used to be counted as
+    % parameters all the same, which stopped the output with "Unrecognized field name
+    % DetailsZinf" and turned away starting values of the right length.
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: INPUT.Xzinf is ignored - EstimOpt.Zinf = 0, the model is not zero-inflated \n')
+    end
+    INPUT.Xzinf = zeros(size(INPUT.Y,1),0);
 else
     % Same convention as Xnb: supply the covariates, the constant is added here.
     INPUT.Xzinf = addConstant(INPUT.Xzinf,'Xzinf',EstimOpt.Display);
