@@ -183,7 +183,11 @@ else
 end
 OptimOpt.Diagnostics = 'off';
 OptimOpt.MaxFunEvals = 1e5*size(INPUT.Xa,2); %Maximum number of function evaluations allowed (1000)
-OptimOpt.OutputFcn = @outputf;
+if EstimOpt.Display == 0
+    OptimOpt.Display = 'off'; % "runs quietly" includes the optimizer's own messages
+else
+    OptimOpt.OutputFcn = @outputf; % iteration log; it also keeps B_backup current
+end
 
 
 %% Estimate the constants-only model (same family as the model being estimated):
