@@ -45,7 +45,9 @@ switch EstimOpt.Truncated
         if isempty(theta)
             oneMinusP0 = -expm1(-Lam);
         else
-            oneMinusP0 = -expm1(theta.*log(theta./(theta+Lam)));
+            % log1p, as in LL_CDM: log(theta/(theta+lambda)) rounds to exactly 0 once
+            % lambda/theta is below eps, and loses digits well before that
+            oneMinusP0 = -expm1(theta.*log1p(-Lam./(theta+Lam)));
         end
         EY = Lam./oneMinusP0;
     case 2 % size-biased: E*[Y] = E[Y^2]/E[Y] = 1 + lambda (+ overdispersion)

@@ -86,6 +86,14 @@ Ehat = CDM_EY(bz,Xa1,Xnb1,ones(1,1),Ez);
 rel = abs(Ehat-mean(yz))/mean(yz);
 report('E[Y] zero-inflated NB-P',rel < 0.01,sprintf('formula %.4f vs Monte Carlo %.4f (%.2f%%)',Ehat,mean(yz),100*rel));
 
+% Zero-truncated NB next to the Poisson boundary: E[Y|Y>0] has to go to the Poisson
+% value lambda/(1-exp(-lambda)) instead of losing its digits (or its sign) to rounding
+lamSmall = exp(-15);
+Eb = CDM_EY([log(lamSmall);-20],Xa1,Xnb1,zeros(1,0),En1);
+Ep0 = lamSmall/(-expm1(-lamSmall));
+report('E[Y|Y>0] zero-truncated NB at the Poisson boundary',abs(Eb-Ep0)/Ep0 < 1e-8, ...
+    sprintf('formula %.10f vs Poisson limit %.10f',Eb,Ep0));
+
 %% Consumer surplus recovered on simulated data
 rng(777)
 n = 4000;
