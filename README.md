@@ -73,6 +73,16 @@ Results.CDM0 = Res0.CDM0;
 Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 ```
 
+## Batch runs
+
+Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Three things make a batch run predictable:
+
+- set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and an existing file is overwritten);
+- clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): the optimizer keeps its last iterate there and `CDM` starts from it whenever its length matches the new model;
+- with `EstimOpt.Display = 0` nothing is printed and no file is written — the returned structure is the only result.
+
+[AGENTS.md](AGENTS.md) has a complete example and the rules for AI coding agents.
+
 ## Data
 
 | field | description |
@@ -94,7 +104,7 @@ Set these in `EstimOpt` before calling `DataCleanCDM`.
 | `NCT` | observations per respondent (1 for a cross-section) |
 | `NB` | 0 = Poisson (default), 1 = Negative Binomial |
 | `NBtype` | 2 = NB2, variance λ + αλ² (default); 1 = NB1, variance λ(1+α); 3 = NB-P, variance λ + αλ^P with `P` estimated |
-| `Zinf` | 1 for a zero-inflated model (requires `INPUT.Xzinf`) |
+| `Zinf` | 1 for a zero-inflated model; without `INPUT.Xzinf` the inflation probability is a constant |
 | `probit` | 1 to use a probit rather than a logit inflation equation |
 | `Truncated` | 0 = none (default), 1 = zero truncation, 2 = zero truncation with endogenous stratification |
 | `Censored` | right-censoring point; observations above it are censored (with a warning) |
@@ -102,7 +112,10 @@ Set these in `EstimOpt` before calling `DataCleanCDM`.
 | `TC_par_index` | index of the travel cost parameter in `Xa`, used for consumer surplus |
 | `AllowRankDeficient` | 1 to downgrade the rank check on the explanatory variables from an error to a warning |
 | `Display` | 1 (default) prints the results, 0 runs quietly |
-| `ProjectName` | appended to the name of the saved `.xls` file |
+| `ProjectName` | appended to the name of the saved `.xlsx` file |
+| `OutputDir` | folder for the `.xlsx` file and the log; default: `output` next to the calling script |
+| `OutputFilePrefix` | replaces the default file name `<model>_results_<ProjectName>` |
+| `SaveTxtOutput` | 0 to switch off the text log (diary) of the screen output |
 
 ## Estimation options
 
@@ -110,12 +123,14 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 
 | option | description |
 | --- | --- |
-| `NumGrad` | 0 = analytical gradient (default), 1 = numerical |
-| `HessEstFix` | 0 = from the optimizer (default), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
+| `NumGrad` | 0 = analytical gradient (default), 1 = numerical (the standard errors then come from a numerical Hessian, `HessEstFix = 3`) |
+| `HessEstFix` | 0 = the Hessian at the solution returned by the optimizer, i.e. the observed Hessian by finite differences of the analytical gradient (default), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
 | `ApproxHess` | 1 for a BHHH approximation of the user-supplied Hessian |
 | `RobustStd` | 1 for sandwich (robust) standard errors |
 | `RealMin` | 1 to guard the likelihood against underflow to zero |
-| `ConstVarActive`, `BActive` | impose equality restrictions on parameters |
+| `BActive` | vector of ones; 0 holds that parameter at its starting value (supply starting values as `Results.<model>.b0`, e.g. `Results.NB.b0`) |
+| `ConstVarActive` | 1 to impose the `BActive` restrictions through constrained optimization (`fmincon`) instead; the standard errors then come from a numerical Hessian |
+| `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` | passed on to the optimizer; `eps` sets all three |
 
 ## Results
 
@@ -131,9 +146,9 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | `stats` | LL, LL of the constants-only model, McFadden's pseudo-R², (unused), AIC/n, BIC/n, n, r, k |
 | `LLdetailed` | weighted log-likelihood per observation |
 | `HessDiagnostics` | rank, condition number and inversion method of the Hessian |
-| `diagnostics` | quality of the covariance matrix: median SE(BHHH)/SE(H), smallest eigenvalue of the observed Hessian, max abs. gradient, largest Newton step in standard errors, parameters without a finite standard error. Printed under the `Hessian` row of the output and written to `.xls`; a median ratio outside [0.8, 1.25] raises a warning, because the information matrix equality then fails and the standard errors are not fit for a table |
+| `diagnostics` | quality of the covariance matrix: median SE(BHHH)/SE(H), smallest eigenvalue of the observed Hessian, max abs. gradient, largest Newton step in standard errors, parameters without a finite standard error. Printed under the `Hessian` row of the output and written to `.xlsx`; a median ratio outside [0.8, 1.25] raises a warning, because the information matrix equality then fails and the standard errors are not fit for a table |
 | `LL`, `hess`, `ihess` | log-likelihood and the (inverse) Hessian |
-| `R_out` | the formatted output table, as written to `.xls` |
+| `R_out` | the formatted output table, as written to `.xlsx` (only with `Display = 1`) |
 
 Note that the intercept of the overdispersion equation is reported without significance stars: H<sub>0</sub>: ln α = 0 is not the Poisson boundary, so the usual test does not answer the question people expect it to. Covariates of overdispersion are reported with ordinary tests.
 
@@ -216,6 +231,8 @@ Set `EstimOpt.AllowRankDeficient = 1` if the design is deliberate — for instan
 ```matlab
 run_CDM_tests
 ```
+
+From the command line: `matlab -batch "cd('<path>/CDM/tests'); run_CDM_tests"` — it exits with an error if a check fails. `Tools` has to be on the path or sit next to the `CDM` folder.
 
 #
 The codes are published under a Creative Commons Attribution 4.0 License. This means that you are free to use, share, or modify these codes for any purpose, even commercially. See the citation guidance in this README for the software and the methods you used.

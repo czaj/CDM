@@ -1,0 +1,73 @@
+# Instructions for AI coding agents
+
+CDM is a MATLAB package for count data models of recreation demand (single-site travel cost method): Poisson and Negative Binomial (NB2, NB1, NB-P), optionally zero-inflated, zero-truncated (with or without endogenous stratification), right-censored; hurdle models; post-estimation (consumer surplus, marginal effects, count fit, model comparison); and a hybrid count model with latent variables. `README.md` lists the options, the function headers are the reference, `HYBRID.md` covers `CDM_hybrid`.
+
+## Dependencies
+
+- MATLAB with Optimization Toolbox and Statistics and Machine Learning Toolbox.
+- The [Tools](https://github.com/czaj/Tools) repository, on the path with its subfolders. CDM does not run without it.
+
+```matlab
+addpath('<path>/CDM')
+addpath(genpath('<path>/Tools'))
+```
+
+## Minimal example, safe for `matlab -batch`
+
+```matlab
+global B_backup; B_backup = [];          % see "Rules" below
+
+rng(1,'twister');                         % simulated data - replace with your own
+n = 2000;
+tc = 5 + 45*rand(n,1); income = randn(n,1);
+lambda = exp(1.8 - 0.05*tc + 0.3*income);
+trips = nbinrnd(2, 2./(2+lambda));
+
+INPUT = struct('Y',trips,'Xa',[ones(n,1), tc, income]);   % the constant goes into Xa
+EstimOpt = struct('NP',n,'NCT',1,'NB',1,'TC_par_index',2,'ProjectName','example', ...
+    'NamesA',{{'Cons';'Travel cost';'Income'}},'OutputDir',fullfile(pwd,'output'));
+
+[INPUT,Results,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
+Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);   % table on screen, output/NB_results_example.xlsx
+Results.NB = CDM_post(Results.NB);                    % consumer surplus, marginal effects, count fit
+```
+
+Estimates are in `Results.NB.bhat`, standard errors in `.std`, p-values in `.R(:,3)`, the blocks of the table in `.DetailsA`, `.DetailsNB`, `.DetailsZinf`, `.DetailsCS` (columns: estimate, unused, standard error, p-value), fit statistics in `.stats` (LL, LL at constants only, McFadden's pseudo-R2, unused, AIC/n, BIC/n, n, respondents, parameters), the formatted table in `.R_out`.
+
+## Where the output goes
+
+- With `EstimOpt.Display = 1` (default) `CDM` prints the table and writes `<OutputDir>/<tag>_results[_<ProjectName>].xlsx`; the tag is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`. Truncated and censored variants share the tag of their family, and an existing file of the same name is overwritten: give every model its own `ProjectName` (or `OutputFilePrefix`), or set `EstimOpt.xlsOverwrite = 0`.
+- Set `EstimOpt.OutputDir` yourself. The default is an `output` folder next to the calling script, which depends on how the script was started.
+- `DataCleanCDM` also starts a text log of the screen output in `OutputDir` (`EstimOpt.SaveTxtOutput = 0` switches it off).
+- With `EstimOpt.Display = 0` nothing is printed and no file is written; the returned structure is the only result.
+- `CDM_hurdle` prints the combined table on screen only; the `.xlsx` written during a hurdle run holds the count part. `CDM_post` and `CDM_compare` print and return, they write no file.
+
+## Telling the user where the results are
+
+After you estimate a model for the user, always tell the user where the results are: give a link to the results file (the path on the line `Results saved to:` at the end of the output, also in `Results.OutputFile`) and, when the user may want the full screen output, to the log (`Screen output saved to:`, `Results.OutputLog`). Quote estimates from that file or from the returned struct, with standard errors and significance stars (*** p<0.01, ** p<0.05, * p<0.10).
+
+## Rules
+
+- Always call `DataCleanCDM` first and pass its four outputs on. `EstimOpt.NP` (respondents) and `EstimOpt.NCT` (observations per respondent, 1 for a cross-section) are required, and `INPUT.Y` must have `NP*NCT` rows.
+- `DataCleanCDM` returns a fresh `Results` holding the constants-only model `CDM0`. To keep several models, copy it into your own structure: `[INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt); Results.CDM0 = Res0.CDM0;`. Call `DataCleanCDM` again whenever the model family or the sample changes, so that the pseudo-R2 refers to the right constants-only model.
+- Clear the global `B_backup` before every model (`global B_backup; B_backup = [];`). The optimizer keeps its last iterate there, and `CDM` starts from it whenever its length matches the new model - also in preference to starting values you supply.
+- Constants: put your own into `Xa`; do not put one into `Xnb`, `Xzinf` or `Xh` (it is added, and a supplied one is dropped).
+- Starting values: `Results.<tag>.b0 = [...]` before the call (same tag as above). Equality restrictions: `EstimOpt.BActive` with 0 for a parameter held at its starting value.
+- `Truncated = 1` or `2` needs a sample without zeros; `Zinf = 1` cannot be combined with truncation - use `CDM_hurdle(INPUT,Results,EstimOpt,OptimOpt)` (with `Truncated = 0` in `DataCleanCDM`, the data contain the zeros).
+- A Negative Binomial model on data without overdispersion ends with a very negative `ln alpha` without a standard error and the Poisson log-likelihood. Report the Poisson model then; `CDM_compare(Results.POISS,Results.NB)` is the test.
+- Set `EstimOpt.TC_par_index` explicitly. Without it the travel cost column is guessed from `NamesA` (cost, koszt, price, fee), and consumer surplus is `-1/beta` of that column.
+- `CDM_hybrid` takes raw matrices: do not pass them through `DataCleanCDM`. Read `HYBRID.md` first; its tables withhold standard errors until the quadrature has been checked.
+- Do not change the Tools repository from here; report problems in it separately.
+
+## Conventions of the package owner
+
+- Standard errors come from the inverse of the observed Hessian (the default, `HessEstFix = 0`). Do not switch on robust standard errors (`RobustStd = 1`), BHHH (`HessEstFix = 1, 2`) or anything else unless the user asks.
+- Significance stars: `***` p<0.01, `**` p<0.05, `*` p<0.10. Report estimates that are not significant as well. The intercept of the overdispersion equation (`ln alpha`) carries no stars on purpose.
+
+## Tests
+
+```
+matlab -batch "cd('<path>/CDM/tests'); run_CDM_tests"
+```
+
+runs the whole suite (one to two minutes) and exits with an error if a check fails. `Tools` must be on the path or sit next to the `CDM` folder. Add a check to the matching `tests/test_CDM_*.m` for every defect you fix.

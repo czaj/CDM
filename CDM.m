@@ -28,7 +28,7 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % General basics:
 %   Display - 1; shows output, set to 0 to hide it
-%   ProjectName - name of the project/model, appended to the saved .xls file
+%   ProjectName - name of the project/model, appended to the saved .xlsx file
 %   NCT - number of observations per respondent (1 for a cross-section)
 %   NP - number of respondents
 %
@@ -37,7 +37,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %   NBtype - 2 for NB2, variance lambda + alpha*lambda^2 (default), 1 for NB1,
 %     variance lambda*(1+alpha), 3 for NB-P, variance lambda + alpha*lambda^P with
 %     the power P estimated. NB1 and NB2 are NB-P at P = 1 and P = 2
-%   Zinf - set to 1 for a zero-inflated model (requires INPUT.Xzinf)
+%   Zinf - set to 1 for a zero-inflated model (INPUT.Xzinf is optional - without it
+%     the inflation probability is a constant)
 %   probit - set to 1 to use a probit rather than a logit inflation equation
 %   Truncated - 0 none (default), 1 zero truncation, 2 zero truncation with
 %     endogenous stratification (on-site sample)
@@ -461,7 +462,7 @@ end
 
 if EstimOpt.Display == 1
     fprintf('\n')
-    cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
+    cprintf('Optimization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
     if strcmp(OptimOpt.GradObj,'on')
         if EstimOpt.NumGrad == 0
             cprintf('Gradient: '); cprintf('*Black','user-supplied, analytical \n')
