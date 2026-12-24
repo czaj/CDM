@@ -183,7 +183,13 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     warning('off','hessianInverse:InvalidInference');
     backupKept = B_backup; % a backup left by another model is not meant for the null model
     B_backup = [];
-    Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+    try
+        Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+    catch ME % leave the session as it was
+        B_backup = backupKept;
+        warning(warnState);
+        rethrow(ME)
+    end
     B_backup = backupKept;
     warning(warnState);
 end

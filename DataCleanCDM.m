@@ -229,5 +229,10 @@ warning('off','hessianInverse:InvalidInference');
 global B_backup %#ok<GVMIS>
 backupKept = B_backup;
 B_backup = [];
-Results.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+try
+    Results.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+catch ME
+    B_backup = backupKept;
+    rethrow(ME)
+end
 B_backup = backupKept;

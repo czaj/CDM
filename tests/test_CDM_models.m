@@ -475,6 +475,31 @@ catch ME
 end
 report('INPUT.Xnb with NB = 0: Negative Binomial null model',ok,detail);
 
+%% The session after an error in the constants-only model
+% The global B_backup and three warnings are set aside for that model; an error in it
+% must not leave them so
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh);
+    EO = struct('NP',n,'NCT',1,'Display',0,'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [INok,Res,EOok,OO] = cdm_test_clean(IN,EO);
+    warnBefore = warning; stopped = [false,false];
+    B_backup = [7;7;7];
+    IN.Y(2) = 1.5; % not a count
+    try, cdm_test_clean(IN,EO); catch, stopped(1) = true; end
+    kept1 = isequal(B_backup,[7;7;7]) && isequal(warning,warnBefore);
+    INok.Y(2) = 1.5;
+    try, CDM_hurdle(INok,Res,EOok,OO); catch, stopped(2) = true; end
+    kept2 = isequal(B_backup,[7;7;7]) && isequal(warning,warnBefore);
+    warning(warnBefore); B_backup = [];
+    ok = all(stopped) && kept1 && kept2;
+    detail = sprintf('B_backup and warnings unchanged: DataCleanCDM %d, CDM_hurdle %d',kept1,kept2);
+catch ME
+    detail = ME.message; B_backup = [];
+end
+report('session unchanged after an error in the null model',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0
