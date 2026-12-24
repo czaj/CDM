@@ -452,6 +452,29 @@ catch ME
 end
 report('hurdle with a parameter held fixed: k and standard errors',ok,detail);
 
+%% Covariates of overdispersion without EstimOpt.NB = 1
+% CDM then estimates a Negative Binomial model; the constants-only model for the
+% pseudo-R2 and the name of the hurdle workbook have to be Negative Binomial as well
+ok = false; detail = '';
+try
+    LL0 = zeros(2,2); tag = cell(1,2);
+    for q = 1:2
+        B_backup = [];
+        IN = struct('Xa',Xa,'Y',part.*Ytp,'Xnb',Xa(:,3));
+        EO = struct('NP',n,'NCT',1,'Display',0,'NB',q-1, ...
+            'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+        [~,IN,Res,EO,OO] = evalc('cdm_test_clean(IN,EO)');
+        OO.Display = 'off'; OO.OutputFcn = [];
+        [~,Rq] = evalc('CDM_hurdle(IN,Res,EO,OO)');
+        LL0(q,:) = [Res.CDM0.LL,Rq.stats(2)]; tag{q} = Rq.Count.EstimOpt.OutputFilePrefix;
+    end
+    ok = max(abs(LL0(1,:)-LL0(2,:))) < 1e-6 && strcmp(tag{1},tag{2});
+    detail = sprintf('LL0 %.2f / %.2f with NB = 0, %.2f / %.2f with NB = 1, file %s',LL0(1,:),LL0(2,:),tag{1});
+catch ME
+    detail = ME.message;
+end
+report('INPUT.Xnb with NB = 0: Negative Binomial null model',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0

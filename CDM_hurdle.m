@@ -164,6 +164,9 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     EstimOpt_0.BActive = [];
     EstimOpt_0.NVarA = 1;
     EstimOpt_0.Display = 0;
+    if isfield(INPUT2,'Xnb') && ~isempty(INPUT2.Xnb)
+        EstimOpt_0.NB = 1; % CDM estimates a Negative Binomial model whenever INPUT.Xnb is given
+    end
     if isfield(EstimOpt_0,'NBtype') && isequal(EstimOpt_0.NBtype,3)
         EstimOpt_0.NBtype = 2; % alpha and P are not identified separately without covariates
     end
@@ -190,7 +193,7 @@ end
 % of the same project. It gets a name of its own, unless the user has chosen one.
 if ~isfield(EstimOpt2,'OutputFilePrefix') || isempty(EstimOpt2.OutputFilePrefix)
     countTag = 'POISS';
-    if isfield(EstimOpt2,'NB') && isequal(EstimOpt2.NB,1)
+    if (isfield(EstimOpt2,'NB') && isequal(EstimOpt2.NB,1)) || (isfield(INPUT2,'Xnb') && ~isempty(INPUT2.Xnb))
         countTag = 'NB';
         if isfield(EstimOpt2,'NBtype') && isequal(EstimOpt2.NBtype,1)
             countTag = 'NB1';

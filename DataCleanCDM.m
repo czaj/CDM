@@ -201,6 +201,9 @@ EstimOpt_0.BActive = [];
 EstimOpt_0.NVarA = 1;
 EstimOpt_0.OPTIM = 1;
 EstimOpt_0.Display = 0;
+if isfield(INPUT,'Xnb') && ~isempty(INPUT.Xnb)
+    EstimOpt_0.NB = 1; % CDM estimates a Negative Binomial model whenever INPUT.Xnb is given
+end
 if EstimOpt_0.NBtype == 3
     % Without covariates lambda is a constant, so theta = lambda^(2-P)/alpha is one free
     % number: alpha and P are not identified separately. The constants-only NB-P is
