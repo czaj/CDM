@@ -20,8 +20,8 @@ function Results = CDM_post(Results,EstimOpt)
 %               Krinsky-Robb intervals, plus the sample aggregate
 %   Margins     average marginal effects on E[Y] and elasticities, with
 %               Krinsky-Robb standard errors
-%   CountFit    observed against predicted count frequencies, Pearson chi-square
-%               and the deviance pseudo-R2
+%   CountFit    observed against predicted count frequencies and a Pearson
+%               chi-square with its degrees of freedom and p-value
 %
 % Consumer surplus per trip is -1/beta_tc (Hellerstein and Mendelsohn 1993). Per
 % person it is E[Y]/(-beta_tc), where E[Y] follows the sampling scheme - see

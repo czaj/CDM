@@ -174,8 +174,8 @@ EstimOpt.Censored = 0;
 
 
 %% Zero-inflated Poisson
-% A share of the sample never participates, regardless of travel cost. Xzinf
-% needs its own constant. (1-q) is the probability of being a potential visitor.
+% A share of the sample never participates, regardless of travel cost. (1-q) is the
+% probability of being a potential visitor.
 
 B_backup = [];
 % Xzinf holds the covariates only - CDM adds the constant, just as it does for Xnb

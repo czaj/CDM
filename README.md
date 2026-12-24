@@ -79,7 +79,10 @@ Everything runs under `matlab -batch`: nothing asks for input and no figure is o
 
 - set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and an existing file is overwritten);
 - clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): the optimizer keeps its last iterate there and `CDM` starts from it whenever its length matches the new model;
-- with `EstimOpt.Display = 0` nothing is printed and no file is written — the returned structure is the only result.
+- with `EstimOpt.Display = 0` nothing is printed and no file is written — the returned structure is the only result;
+- bring the explanatory variables to a similar order of magnitude. A travel cost in thousands of units means a coefficient of the order 1e-4, and the optimizer then stops early: `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`), and `Results.exitf` is worth a look whenever it is not 1.
+
+Input that cannot be right is refused with an identifier a script can test for: `CDM:SampleSize` (rows of `Y` against `NP*NCT`), `CDM:Options` (`Truncated`, `Zinf`, `Censored` outside their range), `CDM:Weights` (weights that differ within a respondent), `CDM:RankDeficientDesign`. Variable names may be cell arrays of character vectors or string arrays. `INPUT.Xzinf` is ignored when `Zinf = 0`; `INPUT.Xnb`, on the other hand, switches the model to Negative Binomial even when `NB = 0` — remove it from `INPUT` for a Poisson model.
 
 [AGENTS.md](AGENTS.md) has a complete example and the rules for AI coding agents.
 
@@ -91,7 +94,7 @@ Everything runs under `matlab -batch`: nothing asks for input and no figure is o
 | `INPUT.Xa` | explanatory variables of the count equation — include your own constant |
 | `INPUT.Xnb` | optional covariates of overdispersion; a constant is prepended automatically |
 | `INPUT.Xzinf` | optional covariates of the zero-inflation equation; a constant is prepended automatically |
-| `INPUT.W` | optional weights, one per respondent or one per observation |
+| `INPUT.W` | optional weights, one per respondent (or the respondent's weight repeated on each of its rows); rescaled to unit mean |
 | `INPUT.MissingInd` | optional 0/1 indicator; flagged observations are removed |
 
 ## Model options
