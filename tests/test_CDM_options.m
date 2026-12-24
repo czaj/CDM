@@ -761,6 +761,46 @@ end
 report('A21','a fit below the constants-only model is flagged',ok,false,detail);
 
 
+%% A22 - option values: Inf, integer classes, empty
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'MissingInd',zeros(n,1)); Y = poissrnd(Lam); idInf = 'accepted';
+    try
+        runCDM(INb,Y,struct('NP',n,'NCT',1,'Display',0,'Censored',Inf));
+    catch ME
+        idInf = ME.identifier;
+    end
+    B_backup = [];
+    INb.Y = Y;
+    [IN,Res,EO,OO] = cdm_test_clean(INb,struct('NP',n,'NCT',1,'Display',0,'Censored',6));
+    R1 = CDM(IN,Res,EO,quietOptim(OO));
+    [IN,Res,EO,OO] = cdm_test_clean(INb,struct('NP',n,'NCT',1,'Display',0,'Censored',int32(6),'NB',[],'Zinf',[]));
+    R2 = CDM(IN,Res,EO,quietOptim(OO));
+    ok = strcmp(idInf,'CDM:Options') && isequal(R1.bhat,R2.bhat) && isequal(R1.std,R2.std);
+    detail = sprintf('Censored = Inf: %s; int32(6) with NB = [] and Zinf = []: same results %d',idInf,isequal(R1.bhat,R2.bhat));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A22','Censored = Inf, int32 and empty options',ok,false,detail);
+
+
+%% A23 - names in a cell array of strings
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 1; EstimOpt.NamesA = {"Cons";"Travel cost"};
+    B_backup = [];
+    [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INPUT,EstimOpt)');
+    [~,R] = evalc('CDM(IN,Res,EO,quietOptim(OO))');
+    ok = iscellstr(R.EstimOpt.NamesA) && R.EstimOpt.TC_par_index == 2 && any(strcmp(R.R_out(:,1),'Travel cost')); %#ok<ISCLSTR>
+    detail = sprintf('travel cost found by name %d',R.EstimOpt.TC_par_index == 2);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A23','names in a cell array of strings',ok,false,detail);
+
+
 %% A25 - consumer surplus of a travel cost coefficient that is held fixed
 ok = true; detail = '';
 try
@@ -777,6 +817,27 @@ catch ME
     ok = false; detail = ME.message;
 end
 report('A25','no s.e. for the surplus of a fixed coefficient',ok,false,detail);
+
+
+%% A26 - three arguments that are not (INPUT,EstimOpt,OptimOpt)
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    [IN,Res,EO] = cdm_test_clean(INPUT,EstimOpt);
+    id3 = 'accepted';
+    try
+        CDM(IN,Res,EO); % the optimizer options are missing
+    catch ME
+        id3 = ME.identifier;
+    end
+    ok = strcmp(id3,'CDM:Arguments');
+    detail = id3;
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A26','a call without the optimizer options says so',ok,false,detail);
 
 
 if verbose

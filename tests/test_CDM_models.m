@@ -308,7 +308,7 @@ try
     Pfit = 1./(1+exp(-Xa*Rhx.Binary.bhat));
     eyOwn = Pfit.*CDM_EY(Rhx.Count.bhat,Xa,[ones(n,1),Xa(:,3)],zeros(n,0),Rhx.Count.EstimOpt);
     ok = isequal(size(Rhx.INPUT.Xnb),[n 2]) && max(abs(Rhx.EY-eyOwn)./eyOwn) < 1e-10 && ...
-        isequal(Rhx.EstimOpt.NamesZinf,{'Cons';'Travel cost';'Income'});
+        iscellstr(Rhx.EstimOpt.NamesZinf) && isequal(Rhx.EstimOpt.NamesZinf,{'Cons';'Travel cost';'Income'}); %#ok<ISCLSTR>
     detail = sprintf('E[Y] %.4f (P*E[Y|Y>0] %.4f, sample %.4f)',mean(Rhx.EY),mean(eyOwn),mean(IN.Y));
 catch ME
     detail = ME.message;

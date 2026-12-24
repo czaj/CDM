@@ -255,6 +255,8 @@ EstimOpt.TC_par_index = Results.Count.EstimOpt.TC_par_index;
 
 if isfield(EstimOpt,'NamesH') && ~isempty(EstimOpt.NamesH) && (isstring(EstimOpt.NamesH) || ischar(EstimOpt.NamesH))
     EstimOpt.NamesH = cellstr(EstimOpt.NamesH); % string array or char matrix
+elseif isfield(EstimOpt,'NamesH') && iscell(EstimOpt.NamesH) && any(cellfun(@isstring,EstimOpt.NamesH(:)))
+    EstimOpt.NamesH = cellfun(@(x) char(string(x)),EstimOpt.NamesH,'UniformOutput',false);
 end
 if isfield(EstimOpt,'NamesH') && ~isempty(EstimOpt.NamesH) && numel(EstimOpt.NamesH) == NVarH-1
     EstimOpt.NamesZinf = [{'Cons'};EstimOpt.NamesH(:)];

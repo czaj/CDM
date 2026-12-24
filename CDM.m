@@ -97,6 +97,9 @@ if nargin<3
     error('Too few input arguments for CDM(INPUT,EstimOpt,OptimOpt)')
 end
 if nargin == 3 % CDM(INPUT,EstimOpt,OptimOpt) - no earlier results
+    if ~isstruct(Results_old) || ~isfield(Results_old,'NP')
+        error('CDM:Arguments','CDM takes (INPUT,EstimOpt,OptimOpt) or (INPUT,Results_old,EstimOpt,OptimOpt) - the second of the three arguments given is not the EstimOpt returned by DataCleanCDM')
+    end
     OptimOpt = EstimOpt;
     EstimOpt = Results_old;
     Results_old = [];
@@ -105,12 +108,12 @@ end
 format shortG;
 format compact;
 
-if isfield(EstimOpt, 'NB') == 0 || EstimOpt.NB ==0
+if isfield(EstimOpt, 'NB') == 0 || isempty(EstimOpt.NB) || EstimOpt.NB ==0
     EstimOpt.NB = 0;
     EstimOpt.NVarNB = 0;
 end
 
-if isfield(EstimOpt, 'Zinf') == 0 || EstimOpt.Zinf ==0
+if isfield(EstimOpt, 'Zinf') == 0 || isempty(EstimOpt.Zinf) || EstimOpt.Zinf ==0
     EstimOpt.Zinf = 0;
     EstimOpt.NVarZinf = 0;
 end
@@ -130,8 +133,11 @@ end
 if isfield(EstimOpt,'Truncated') && (~isscalar(EstimOpt.Truncated) || ~ismember(EstimOpt.Truncated,[0 1 2]))
     error('CDM:Options','EstimOpt.Truncated must be 0 (no truncation), 1 (zero truncation) or 2 (zero truncation with endogenous stratification)')
 end
-if isfield(EstimOpt,'Censored') && (~isscalar(EstimOpt.Censored) || EstimOpt.Censored ~= floor(EstimOpt.Censored))
-    error('CDM:Options','EstimOpt.Censored must be an integer - the count at and above which observations are censored')
+if isfield(EstimOpt,'Censored') && (~isscalar(EstimOpt.Censored) || ~isfinite(EstimOpt.Censored) || EstimOpt.Censored ~= floor(EstimOpt.Censored))
+    error('CDM:Options','EstimOpt.Censored must be an integer - the count at and above which observations are censored (0 for none)')
+end
+if isfield(EstimOpt,'Censored')
+    EstimOpt.Censored = double(EstimOpt.Censored); % an integer or single class does not go through the likelihood
 end
 
 % Names may come as a string array or a char matrix; everything below, and genOutput,
@@ -140,6 +146,8 @@ nameFields = {'NamesA','NamesNB','NamesZinf'};
 for i = 1:numel(nameFields)
     if isfield(EstimOpt,nameFields{i}) && ~isempty(EstimOpt.(nameFields{i})) && (isstring(EstimOpt.(nameFields{i})) || ischar(EstimOpt.(nameFields{i})))
         EstimOpt.(nameFields{i}) = cellstr(EstimOpt.(nameFields{i}));
+    elseif isfield(EstimOpt,nameFields{i}) && iscell(EstimOpt.(nameFields{i})) && any(cellfun(@isstring,EstimOpt.(nameFields{i})(:))) % {"Cons";"Travel cost"}
+        EstimOpt.(nameFields{i}) = cellfun(@(x) char(string(x)),EstimOpt.(nameFields{i}),'UniformOutput',false);
     end
 end
 
