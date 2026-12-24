@@ -134,6 +134,15 @@ if isfield(EstimOpt,'Censored') && (~isscalar(EstimOpt.Censored) || EstimOpt.Cen
     error('CDM:Options','EstimOpt.Censored must be an integer - the count at and above which observations are censored')
 end
 
+% Names may come as a string array or a char matrix; everything below, and genOutput,
+% expects a cell array of character vectors.
+nameFields = {'NamesA','NamesNB','NamesZinf'};
+for i = 1:numel(nameFields)
+    if isfield(EstimOpt,nameFields{i}) && ~isempty(EstimOpt.(nameFields{i})) && (isstring(EstimOpt.(nameFields{i})) || ischar(EstimOpt.(nameFields{i})))
+        EstimOpt.(nameFields{i}) = cellstr(EstimOpt.(nameFields{i}));
+    end
+end
+
 if isfield(EstimOpt,'TC_par_index') == 0 || isempty(EstimOpt.TC_par_index) || EstimOpt.TC_par_index == 0
     % Guessing index 2 used to be the default, which silently reported the consumer
     % surplus of whatever happened to sit there. Match on the name instead, and
