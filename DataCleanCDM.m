@@ -23,6 +23,19 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanCDM(INPUT,EstimOpt)
 % save tmp1
 % return
 
+% Sample size: one row of INPUT.Y per observation, NCT of them per respondent.
+% Checked first - a mismatch otherwise surfaces much later, as "Arrays have
+% incompatible sizes" from inside the optimizer.
+if ~isfield(EstimOpt,'NP') || isempty(EstimOpt.NP) || ~isfield(EstimOpt,'NCT') || isempty(EstimOpt.NCT)
+    error('CDM:SampleSize','EstimOpt.NP (number of respondents) and EstimOpt.NCT (observations per respondent) are required - for a cross-section set EstimOpt.NCT = 1 and EstimOpt.NP = size(INPUT.Y,1)')
+end
+if size(INPUT.Y,1) ~= EstimOpt.NCT*EstimOpt.NP
+    error('CDM:SampleSize','INPUT.Y has %d rows, but EstimOpt.NCT*EstimOpt.NP = %d*%d = %d',size(INPUT.Y,1),EstimOpt.NCT,EstimOpt.NP,EstimOpt.NCT*EstimOpt.NP)
+end
+if size(INPUT.Xa,1) ~= size(INPUT.Y,1)
+    error('CDM:SampleSize','INPUT.Xa has %d rows, but INPUT.Y has %d',size(INPUT.Xa,1),size(INPUT.Y,1))
+end
+
 % Output directory and a diary of the session, shared with the DCE package.
 EstimOpt = setupDceOutputDefaults(EstimOpt);
 
