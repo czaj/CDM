@@ -308,6 +308,26 @@ catch ME
 end
 report('hurdle with covariates of overdispersion: post-estimation',ok,detail);
 
+%% Hurdle with right-censored counts
+% observed and predicted frequencies have to refer to the same cells: 0, 1, ..., C
+ok = false; detail = '';
+try
+    B_backup = [];
+    IN = struct('Xa',Xa,'Y',Yh,'MissingInd',zeros(n,1));
+    EO = struct('NP',n,'NCT',1,'Display',0,'Censored',6, ...
+        'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+    [IN,Res,EO,OO] = DataCleanCDM(IN,EO);
+    OO.Display = 'off'; OO.OutputFcn = [];
+    Rhc = CDM_hurdle(IN,Res,EO,OO);
+    Rhc = CDM_post(Rhc,struct('NSim',100,'Display',0));
+    tot = sum(Rhc.CountFit.Predicted);
+    ok = Rhc.CountFit.k(end) == 6 && abs(tot-1) < 1e-8 && abs(sum(Rhc.CountFit.Observed)-1) < 1e-12;
+    detail = sprintf('cells 0..%d, predicted frequencies sum to %.6f',Rhc.CountFit.k(end),tot);
+catch ME
+    detail = ME.message;
+end
+report('hurdle with censored counts: count fit on the censored cells',ok,detail);
+
 if verbose
     fprintf('test_CDM_models: %d passed, %d failed\n',nPass,nFail);
     if nFail == 0

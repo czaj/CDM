@@ -226,6 +226,12 @@ else
     INPUT.Xnb = zeros(n,0);
 end
 INPUT.W = W;
+if EstimOpt.Censored > 0
+    % As in CDM, the stored counts are the censored ones. CDM_post builds the observed
+    % and the predicted frequencies from them, and with the raw counts it added the
+    % probabilities of the counts above the censoring point to that of the censored cell.
+    INPUT.Y = min(INPUT.Y,EstimOpt.Censored);
+end
 
 Results.INPUT = INPUT;
 Results.EstimOpt = EstimOpt;
