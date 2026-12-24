@@ -180,7 +180,9 @@ elseif NB == 1
         % and then feeds -Inf to the optimizer.
         cLam1 = exp(cfit);
         cTh1 = ctheta;
-        survC = betainc(cLam1./(cTh1+cLam1),Censored,cTh1);
+        xC = cLam1./(cTh1+cLam1);
+        xC(isnan(xC)) = 1; % exp() overflowed at a trial point of the optimizer; betainc stops on a NaN
+        survC = betainc(xC,Censored,cTh1);
 
         cfit = cfit(:,ones(Censored,1));
         cfit2 = cfit2(:,ones(Censored,1));

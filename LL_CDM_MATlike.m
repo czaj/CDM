@@ -1,7 +1,8 @@
 % function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,W,EstimOpt,OptimOpt,b0)
-function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,Xzinf,W,EstimOpt,OptimOpt,b0)
+function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,Xzinf,W,EstimOpt,OptimOpt,b0,LLunusable)
 % LL_CDM_MATlike wraps LL_CDM for fminunc/fmincon: it sums the weighted
 % log-likelihood and, when asked, returns the gradient and a BHHH Hessian.
+% LLunusable (optional) is the value reported for a point that cannot be evaluated.
 %
 % See also CDM, LL_CDM
 %
@@ -11,6 +12,9 @@ function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,Xzinf,W,EstimOpt,OptimOpt,b0)
 % Website: http://czaj.org/#
 
 LLfun = @(B) LL_CDM(Y,Xa,Xnb, Xzinf, EstimOpt,B);
+if nargin < 9 || isempty(LLunusable)
+    LLunusable = 1e10*numel(Y);
+end
 
 
 if isequal(OptimOpt.GradObj,'on')
@@ -49,7 +53,7 @@ if exist('g','var')
     unusable = unusable || ~isreal(g) || any(~isfinite(g));
 end
 if unusable
-    LL = 1e10*numel(Y);
+    LL = LLunusable;
     if exist('g','var')
         g = zeros(numel(b0),1);
     end

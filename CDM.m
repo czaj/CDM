@@ -411,10 +411,10 @@ if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B
     end
 end
 
-if b0FromBackup && ~startIsUsable(b0,INPUT,EstimOpt)
+if b0FromBackup && ~startIsUsable(b0,INPUT,EstimOpt,OptimOpt)
     % the backup belongs to another model or to other data
     if EstimOpt.Display == 1
-        cprintf(rgb('DarkOrange'), 'WARNING: The log-likelihood is not finite at the starting values from Backup - they are not used \n')
+        cprintf(rgb('DarkOrange'), 'WARNING: The log-likelihood or its gradient is not finite at the starting values from Backup - they are not used \n')
     end
     clear b0
 end
@@ -438,8 +438,9 @@ if  ~exist('b0','var')
     end
 end
 
-if ~startIsUsable(b0,INPUT,EstimOpt)
-    error('CDM:StartingValues','The log-likelihood is not finite at the starting values. Check the starting values supplied in Results_old, and the scale of the explanatory variables - values far from the order of one overflow in exp().')
+[startOK,f0] = startIsUsable(b0,INPUT,EstimOpt,OptimOpt);
+if ~startOK
+    error('CDM:StartingValues','The log-likelihood or its gradient is not finite at the starting values. Check the starting values supplied in Results_old, and the scale of the explanatory variables - values far from the order of one overflow in exp().')
 end
 
 %% Optimization Options
@@ -572,7 +573,10 @@ end
 
 %% estimation
 %LLfun = @(B) LL_CDM_MATlike(INPUT.Y, INPUT.Xa,INPUT.Xnb,INPUT.W, EstimOpt,OptimOpt,B);
-LLfun = @(B) LL_CDM_MATlike(INPUT.Y, INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,INPUT.W, EstimOpt,OptimOpt,B);
+% A trial point that cannot be evaluated is reported as worse than any other, also when
+% the start itself is very poor - as an improvement it would end the search there.
+LLunusable = max(1e10*NObs,1e3*abs(f0));
+LLfun = @(B) LL_CDM_MATlike(INPUT.Y, INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,INPUT.W, EstimOpt,OptimOpt,B,LLunusable);
 
 
 if EstimOpt.ConstVarActive == 0 
@@ -942,8 +946,13 @@ X = [ones(size(X,1),1), X];
 end
 
 
-function ok = startIsUsable(b0,INPUT,EstimOpt)
-% startIsUsable is true when the log-likelihood is a finite real number at b0.
-f0 = sum(INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,b0));
-ok = isreal(f0) && isfinite(f0);
+function [ok,f0] = startIsUsable(b0,INPUT,EstimOpt,OptimOpt)
+% startIsUsable is true when the optimizer can start at b0: the log-likelihood and the
+% gradient it is given are finite there (and not so large that its arithmetic overflows).
+% f0 is the objective, minus the log-likelihood.
+if ~isfield(EstimOpt,'BActive') || numel(EstimOpt.BActive) ~= numel(b0)
+    EstimOpt.BActive = ones(1,numel(b0)); % checked further on
+end
+f0 = LL_CDM_MATlike(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,INPUT.W,EstimOpt,OptimOpt,b0,Inf);
+ok = f0 < 1e100;
 end

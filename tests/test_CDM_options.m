@@ -693,6 +693,51 @@ end
 report('A18','no NaN or Inf reaches the optimizer',ok,false,detail);
 
 
+%% A19 - a start at which the log-likelihood is finite but its gradient is not
+% The optimizer was handed a zero gradient there and stopped at once: exit flag 1, a
+% log-likelihood of -1e10 per observation. Supplied values are refused, a backup dropped.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = max(nbinrnd(2,2./(2+Lam)),1); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NB = 1; EstimOpt.Truncated = 1;
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    B_backup = []; Rclean = CDM(IN,Res,EO,quietOptim(OO));
+    bBad = [20;0;30]; % lambda and alpha far too large
+    B_backup = bBad; Rstale = CDM(IN,Res,EO,quietOptim(OO)); B_backup = [];
+    Res.NB.b0 = bBad; idS = 'accepted';
+    try
+        CDM(IN,Res,EO,quietOptim(OO));
+    catch ME
+        idS = ME.identifier;
+    end
+    ok = strcmp(idS,'CDM:StartingValues') && isequal(Rstale.bhat,Rclean.bhat);
+    detail = sprintf('supplied: %s, as a backup: same estimates as a clean start %d',idS,isequal(Rstale.bhat,Rclean.bhat));
+catch ME
+    ok = false; detail = ME.message; B_backup = [];
+end
+report('A19','a start with a non-finite gradient is not used',ok,false,detail);
+
+
+%% A20 - trial points that overflow, censored Negative Binomial, very poor start
+% betainc stops on the NaN of lambda/(theta+lambda); and the value that replaces the
+% log-likelihood of such a point must never look like an improvement on the start.
+ok = true; detail = '';
+try
+    Y = min(poissrnd(Lam),6);
+    E = struct('NB',1,'NBtype',2,'Zinf',0,'Truncated',0,'Censored',6,'NVarA',2,'NVarNB',1, ...
+        'NVarZinf',0,'RealMin',0,'NumGrad',0,'BActive',[1 1 1]);
+    OOp = struct('GradObj','on','Hessian','off','FinDiffType','forward');
+    [fBad,gBad] = LL_CDM_MATlike(Y,Xa,ones(n,1),zeros(n,0),ones(n,1),E,OOp,[800;800;0]);
+    fWorse = LL_CDM_MATlike(Y,Xa,ones(n,1),zeros(n,0),ones(n,1),E,OOp,[800;800;0],1e60);
+    ok = isfinite(fBad) && all(gBad == 0) && fWorse == 1e60;
+    detail = sprintf('objective %.4g, %.4g with a start of that order',fBad,fWorse);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A20','censored NB: an overflowing trial point is survived',ok,false,detail);
+
+
 %% A25 - consumer surplus of a travel cost coefficient that is held fixed
 ok = true; detail = '';
 try
