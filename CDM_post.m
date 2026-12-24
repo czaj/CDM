@@ -220,14 +220,14 @@ if EO.Display ~= 0
     fprintf('\n')
     cprintf('*Black','Post-estimation results \n')
     fprintf('%-30s%12.4f\n','Expected trips E[Y]:',Results.CS.EYmean)
-    fprintf('%-30s%22s\n','  simulated 95% interval:', ...
+    fprintf('%-30s%22s\n',sprintf('  simulated %g%% interval:',100*EO.CIlevel), ...
         sprintf('[%.4f, %.4f]',Results.CS.EYsim(1),Results.CS.EYsim(3)))
 
     if isfield(Results.CS,'PerTrip')
         fprintf('\n')
         cprintf('*Black','Consumer surplus \n')
         fprintf('%-30s%12s\n','travel cost variable:',Results.CS.TCname)
-        fprintf('%-16s%12s%12s%22s%22s\n','','value','s.e.','Krinsky-Robb 95%','inverted CI on beta')
+        fprintf('%-16s%12s%12s%22s%22s\n','','value','s.e.',sprintf('Krinsky-Robb %g%%',100*EO.CIlevel),'inverted CI on beta')
         fprintf('%-16s%12.4f%12.4f%22s%22s\n','per trip', ...
             Results.CS.PerTrip(1),Results.CS.PerTrip(2), ...
             sprintf('[%.3f, %.3f]',Results.CS.PerTrip(3),Results.CS.PerTrip(5)), ...
