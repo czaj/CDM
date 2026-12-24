@@ -900,6 +900,46 @@ end
 report('A27','censored cell of the NB at the Poisson boundary',ok,false,detail);
 
 
+%% A28 - standard errors of a Negative Binomial model without overdispersion
+% There the likelihood hardly responds to ln(alpha). Terms of the order theta*log(theta)
+% left rounding errors in the derivatives, and the finite differences behind the Hessian
+% multiplied them by 1e8: standard errors of beta were off by up to 90 percent. The model is
+% the Poisson at such estimates, so the standard errors of the Poisson have to come out.
+ok = true; detail = '';
+streamState = rng;
+rng(101,'twister')
+try
+    worst = 0; nBound = 0; nFlat = 0;
+    for rep = 1:30
+        clear INPUT
+        m = 300+100*mod(rep,6);
+        INPUT.Xa = [ones(m,1),2*rand(m,1)-1,randn(m,1)*0.5];
+        INPUT.Y = poissrnd(exp(INPUT.Xa*[1;-0.6;0.3])); INPUT.MissingInd = zeros(m,1);
+        for run28 = 1:1+2*(rep <= 6) % NB1 from the default start; NB2 and NB1 from the boundary
+            EstimOpt = struct('NP',m,'NCT',1,'Display',0,'NB',1,'NBtype',1+(run28 == 2));
+            B_backup = [];
+            [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+            if run28 > 1, Res.NB.b0 = [1;-0.6;0.3;-20]; Res.NB1.b0 = Res.NB.b0; end
+            w0 = warning('off','all');
+            R = CDM(IN,Res,EO,quietOptim(OO));
+            warning(w0);
+            if R.bhat(4) > -9, continue, end % some overdispersion in this sample
+            lamHat = exp(IN.Xa*R.bhat(1:3));
+            s = sqrt(diag(inv(IN.Xa'*(IN.Xa.*lamHat))));
+            worst = max(worst,max(abs(R.std(1:3)./s-1)));
+            nBound = nBound + (run28 == 1);
+            nFlat = nFlat + (run28 > 1 && isnan(R.std(4)));
+        end
+    end
+    ok = worst < 1e-3 && nBound > 10 && nFlat == 12;
+    detail = sprintf('s.e. of beta within %.2g of the Poisson ones in %d + 12 models, ln(alpha) held at the boundary without s.e. in %d of 12',worst,nBound,nFlat);
+catch ME
+    ok = false; detail = ME.message;
+end
+rng(streamState)
+report('A28','standard errors without overdispersion',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

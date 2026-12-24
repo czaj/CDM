@@ -592,6 +592,9 @@ if EstimOpt.ConstVarActive == 0
     
     if EstimOpt.HessEstFix == 0 %optimization hessian used
         [Results.bhat, LL, Results.exitf, Results.output, Results.g, Results.hess] = fminunc(LLfun, b0, OptimOpt);
+        if isequal(OptimOpt.Algorithm,'quasi-newton') && isequal(OptimOpt.GradObj,'on')
+            [Results.g, Results.hess] = checkedHessian(LLfun, Results.bhat, Results.g, Results.hess);
+        end
     else
         [Results.bhat, LL, Results.exitf, Results.output, Results.g] = fminunc(LLfun, b0, OptimOpt);
     end  
@@ -961,6 +964,27 @@ if any(isConst)
     X(:,isConst) = [];
 end
 X = [ones(size(X,1),1), X];
+end
+
+
+function [g,H] = checkedHessian(LLfun,b,g,H)
+% checkedHessian makes sure that the Hessian returned by fminunc belongs to the estimates.
+% It is a forward difference from the gradient that fminunc returns with it, and when the
+% last line search failed (exit flag 5) that can be the gradient of another trial point. The
+% points may be only 1e-9 apart, but the difference is divided by the step of 1e-8: standard
+% errors were off by up to 90 percent. The Hessian is then evaluated again.
+[~,gb] = LLfun(b);
+if isequal(g(:),gb(:))
+    return
+end
+g = gb;
+for j = 1:numel(b)
+    bj = b;
+    bj(j) = b(j) + sqrt(eps)*max(abs(b(j)),1);
+    [~,gj] = LLfun(bj);
+    H(:,j) = (gj-g)/(bj(j)-b(j));
+end
+H = (H+H')/2;
 end
 
 
