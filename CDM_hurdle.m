@@ -43,6 +43,7 @@ function Results = CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)
 if nargin < 4
     error('Too few input arguments for CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
+global B_backup %#ok<GVMIS>
 if ~isfield(EstimOpt,'Display')
     EstimOpt.Display = 1;
 end
@@ -157,7 +158,10 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     warning('off','hessianDiagnostics:InformationMatrixEquality');
     warning('off','hessianInverse:IllConditioned');
     warning('off','hessianInverse:InvalidInference');
+    backupKept = B_backup; % a backup left by another model is not meant for the null model
+    B_backup = [];
     Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+    B_backup = backupKept;
     warning(warnState);
 end
 

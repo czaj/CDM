@@ -227,4 +227,10 @@ restoreWarn = onCleanup(@() warning(warnState)); %#ok<NASGU>
 warning('off','hessianDiagnostics:InformationMatrixEquality');
 warning('off','hessianInverse:IllConditioned');
 warning('off','hessianInverse:InvalidInference');
+% ... and it starts from its own starting values: a backup left in the global B_backup by
+% another model is not meant for it (it writes none itself)
+global B_backup %#ok<GVMIS>
+backupKept = B_backup;
+B_backup = [];
 Results.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
+B_backup = backupKept;

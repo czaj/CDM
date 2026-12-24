@@ -378,16 +378,17 @@ end
 
 %% starting values 
 
-if exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == EstimOpt.NVarA + EstimOpt.NVarNB + EstimOpt.NVarNBP + EstimOpt.NVarZinf
-    b0 = B_backup(:);
-    if EstimOpt.Display == 1
-        disp('Using the starting values from Backup')
-    end
-elseif isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % starting values provided
+% Starting values supplied for this model come first, as in the DCE models; the global
+% backup - the last iterate of an optimization that printed its progress - is the second
+% choice. It used to be the first, so that a leftover from an earlier model replaced the
+% values the user had asked for.
+NParams = EstimOpt.NVarA + EstimOpt.NVarNB + EstimOpt.NVarNBP + EstimOpt.NVarZinf;
+b0FromBackup = false;
+if isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % starting values provided
     b0source = ModelTag;
     Results_old.(b0source).b0_old = Results_old.(b0source).b0;
     Results_old.(b0source) = rmfield(Results_old.(b0source),'b0');
-    if length(Results_old.(b0source).b0_old) ~=  EstimOpt.NVarA + EstimOpt.NVarNB + EstimOpt.NVarNBP + EstimOpt.NVarZinf
+    if length(Results_old.(b0source).b0_old) ~=  NParams
        if EstimOpt.Display == 1
             disp('WARNING: Incorrect no. of starting values or model specification')
             disp(['Number of values in Results_old.',b0source,'.b0_old different from number of parameters for estimation'])
@@ -398,6 +399,21 @@ elseif isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % s
     end
 end
 
+if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NParams
+    b0 = B_backup(:);
+    b0FromBackup = true;
+    if EstimOpt.Display == 1
+        disp('Using the starting values from Backup')
+    end
+end
+
+if b0FromBackup && ~startIsUsable(b0,INPUT,EstimOpt)
+    % the backup belongs to another model or to other data
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: The log-likelihood is not finite at the starting values from Backup - they are not used \n')
+    end
+    clear b0
+end
 
 if  ~exist('b0','var')
     if EstimOpt.Display == 1
@@ -416,6 +432,10 @@ if  ~exist('b0','var')
     if EstimOpt.Zinf == 1
         b0 = [b0; zeros(EstimOpt.NVarZinf,1)];
     end
+end
+
+if ~startIsUsable(b0,INPUT,EstimOpt)
+    error('CDM:StartingValues','The log-likelihood is not finite at the starting values. Check the starting values supplied in Results_old, and the scale of the explanatory variables - values far from the order of one overflow in exp().')
 end
 
 %% Optimization Options
@@ -910,3 +930,9 @@ end
 X = [ones(size(X,1),1), X];
 end
 
+
+function ok = startIsUsable(b0,INPUT,EstimOpt)
+% startIsUsable is true when the log-likelihood is a finite real number at b0.
+f0 = sum(INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,b0));
+ok = isreal(f0) && isfinite(f0);
+end
