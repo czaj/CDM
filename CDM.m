@@ -438,6 +438,27 @@ if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj
     EstimOpt.HessEstFix = 3;
 end
 
+if EstimOpt.HessEstFix == 0 && EstimOpt.ConstVarActive == 1
+    % fmincon returns the quasi-Newton approximation it built on the way, not the
+    % Hessian at the solution: the same estimates reached from two starting points
+    % came with standard errors 1.6% apart.
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: Constrained optimization (EstimOpt.ConstVarActive = 1) - the Hessian retained from optimization is only an approximation, using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
+    end
+    EstimOpt.HessEstFix = 3;
+end
+
+% Name of the built-in Hessian update, for the output. fminunc calls it HessUpdate;
+% fmincon options have no such property (it is HessianApproximation there).
+try
+    HessUpdateName = OptimOpt.HessUpdate;
+catch
+    HessUpdateName = OptimOpt.HessianApproximation;
+end
+if iscell(HessUpdateName)
+    HessUpdateName = HessUpdateName{1};
+end
+
 if EstimOpt.Display == 1
     fprintf('\n')
     cprintf('Opmization algorithm: '); cprintf('*Black',[OptimOpt.Algorithm '\n'])
@@ -469,7 +490,7 @@ if EstimOpt.Display == 1
         if strcmp(OptimOpt.Hessian,'user-supplied')
             cprintf('Hessian: '); cprintf('*Black','user-supplied, BHHH, ')
         else
-            cprintf('Hessian: '); cprintf('*Black',['built-in, ' OptimOpt.HessUpdate ', '])
+            cprintf('Hessian: '); cprintf('*Black',['built-in, ' HessUpdateName ', '])
         end
         switch EstimOpt.HessEstFix
             case 0
@@ -504,7 +525,7 @@ elseif EstimOpt.ConstVarActive == 1 % equality constraints
         
     EstimOpt.CONS1 = diag(1 - EstimOpt.BActive);
     EstimOpt.CONS1(sum(EstimOpt.CONS1,1)==0,:)=[];
-    EstimOpt.CONS2 = zeros(size(EstimOpt.CONS1,1),1);
+    EstimOpt.CONS2 = EstimOpt.CONS1*b0; % held at their initial values (zeros fixed them at zero)
 
     if EstimOpt.HessEstFix == 0
         [Results.bhat, LL, Results.exitf, Results.output, Results.lambda, Results.g, Results.hess] = fmincon(LLfun,b0,[],[],EstimOpt.CONS1,EstimOpt.CONS2,[],[],[],OptimOpt);
@@ -756,7 +777,7 @@ else
             outHessian = 'user-supplied, analytical, ';
         end
     else
-        outHessian = ['built-in, ',num2str(OptimOpt.HessUpdate),', '];
+        outHessian = ['built-in, ',num2str(HessUpdateName),', '];
     end
     switch EstimOpt.HessEstFix
         case 0
