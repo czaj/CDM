@@ -72,9 +72,11 @@ if ~isfield(IN,'Xzinf'), IN.Xzinf = zeros(size(IN.Y,1),0); end
 
 % Fixed seed, so the draws are reproducible across runs. The caller's stream is put
 % back on exit - otherwise every random number drawn after CDM_post (the next
-% replication of a simulation study, say) would restart from this seed.
-previousRng = rng;
-restoreRng = onCleanup(@() rng(previousRng)); %#ok<NASGU>
+% replication of a simulation study, say) would restart from this seed. It is the stream
+% object itself that is put back: rng(state) would install a copy, and a caller who works
+% with a RandStream of his own (one substream per replication) would no longer reach it.
+callerStream = RandStream.getGlobalStream;
+putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU>
 rng(EO.NSim + 20260829,'twister');
 V = Results.ihess;
 V(~isfinite(V)) = 0;

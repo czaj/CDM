@@ -2,8 +2,8 @@ function Results = CDM_demo_hybrid
 %CDM_DEMO_HYBRID Reproducible NB2 + ordinal-indicator travel-cost example.
 % Requires Optimization Toolbox and Statistics and Machine Learning Toolbox
 % (the latter is used only to generate artificial trip counts).
-previousRng = rng;
-restoreRng = onCleanup(@() rng(previousRng)); %#ok<NASGU>
+callerStream = RandStream.getGlobalStream; % the stream itself, not only its state (cf. CDM_post)
+putBack = onCleanup(@() RandStream.setGlobalStream(callerStream)); %#ok<NASGU>
 rng(20260918,'twister');
 n = 1200;
 age = randn(n,1);

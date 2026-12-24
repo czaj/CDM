@@ -163,6 +163,39 @@ if ~isempty(Rpoiss)
 end
 report('CDM_post leaves the caller''s random stream alone',ok,detail);
 
+% ... and it is the caller's stream object that comes back, not a copy of its state: a
+% simulation that draws every replication from a substream of its own stream keeps it
+ok = false; detail = '';
+if ~isempty(Rpoiss)
+    own = RandStream('mrg32k3a','Seed',5);
+    suiteStream = RandStream.setGlobalStream(own);
+    try
+        own.Substream = 3;
+        expected = rand(1,2); % the first two draws of substream 3
+        own.Substream = 3;
+        first = rand;
+        CDM_post(Rpoiss,struct('NSim',50,'Display',0));
+        second = rand;
+        same = RandStream.getGlobalStream == own;
+        own.Substream = 4; next = rand; % the caller moves on: the global stream has to follow
+        own.Substream = 4; ok = same && isequal([first,second],expected) && next == rand(own) && own.Substream == 4;
+        detail = sprintf('same stream object %d, draws of substream 3 unbroken %d',same,isequal([first,second],expected));
+    catch ME
+        detail = ME.message;
+    end
+    RandStream.setGlobalStream(suiteStream);
+end
+report('CDM_post puts back a RandStream of the caller',ok,detail);
+
+% the printed intervals carry the confidence level that was asked for
+ok = false; detail = '';
+if ~isempty(Rpoiss)
+    txt = evalc('CDM_post(Rpoiss,struct(''NSim'',50,''CIlevel'',0.9,''Display'',1));');
+    ok = contains(txt,'simulated 90% interval') && contains(txt,'Krinsky-Robb 90%') && ~contains(txt,'95%');
+    detail = sprintf('90%% in the labels %d',ok);
+end
+report('CDM_post labels the intervals with CIlevel',ok,detail);
+
 %% Model comparison
 ok = true; detail = '';
 try
