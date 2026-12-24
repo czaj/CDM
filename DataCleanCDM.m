@@ -58,11 +58,13 @@ if isfield(INPUT,'W') && ~isempty(INPUT.W)
     INPUT.W = INPUT.W(:);
     if numel(INPUT.W) == EstimOpt.NCT*NP_in
         Wobs = reshape(INPUT.W,EstimOpt.NCT,NP_in);
-        if any(any(abs(Wobs-Wobs(1,:)) > 1e-8*abs(Wobs(1,:))))
+        Wobs(reshape(INPUT.MissingInd,EstimOpt.NCT,NP_in) == 1) = NaN; % rows that are removed below do not count
+        Wmax = max(Wobs,[],1);
+        if any(Wmax-min(Wobs,[],1) > 1e-8*abs(Wmax))
             % the weight of the first observation would silently be used for all the others
             error('CDM:Weights','INPUT.W has one weight per observation and they differ within respondents. Weights are kept per respondent - supply one weight per respondent (EstimOpt.NP values), or the same weight for all observations of a respondent')
         end
-        INPUT.W = INPUT.W(1:EstimOpt.NCT:end); % one weight per respondent
+        INPUT.W = Wmax'; % one weight per respondent
     elseif numel(INPUT.W) ~= NP_in
         error('Incorrect size of the weights vector - provide one weight per respondent (EstimOpt.NP) or per observation (EstimOpt.NCT*EstimOpt.NP)')
     end
@@ -104,6 +106,9 @@ end
 EstimOpt.NObs = sum(EstimOpt.NCTMiss);
 
 if isfield(INPUT,'W') && ~isempty(INPUT.W)
+    if any(~isfinite(INPUT.W))
+        error('CDM:Weights','INPUT.W has missing or infinite values')
+    end
     if abs(sum(INPUT.W) - EstimOpt.NP) > 1e-10*EstimOpt.NP
         cprintf(rgb('DarkOrange'), ['WARNING: Scaling weights for unit mean. \n'])
         INPUT.W = EstimOpt.NP*INPUT.W/sum(INPUT.W);

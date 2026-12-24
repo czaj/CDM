@@ -801,6 +801,35 @@ end
 report('A23','names in a cell array of strings',ok,false,detail);
 
 
+%% A24 - weights on rows that are removed as missing
+% NaN or 0 on those rows says nothing about the respondent's weight
+ok = true; detail = '';
+try
+    nResp = n/3; wResp = unifrnd(0.5,1.5,nResp,1); wRep = repelem(wResp,3,1);
+    miss = zeros(n,1); miss(1:7:n) = 1; miss(4:6) = 1; % first rows as well, and one whole respondent
+    INw = struct('Xa',Xa,'Y',poissrnd(Lam),'W',wRep,'MissingInd',miss);
+    EO3 = struct('NP',nResp,'NCT',3,'Display',0);
+    [~,INref] = evalc('cdm_test_clean(INw,EO3)');
+    same = false(1,2); vals = [NaN 0];
+    for q = 1:2
+        INw.W = wRep; INw.W(miss == 1) = vals(q);
+        [~,INq] = evalc('cdm_test_clean(INw,EO3)');
+        same(q) = isequal(INq.W,INref.W);
+    end
+    INw.W = wResp; INw.W(9) = NaN; idN = 'accepted';
+    try
+        evalc('cdm_test_clean(INw,EO3)');
+    catch ME
+        idN = ME.identifier;
+    end
+    ok = all(same) && strcmp(idN,'CDM:Weights');
+    detail = sprintf('NaN on missing rows %d, 0 on missing rows %d, a respondent without a weight: %s',same(1),same(2),idN);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A24','weights on missing rows are not looked at',ok,false,detail);
+
+
 %% A25 - consumer surplus of a travel cost coefficient that is held fixed
 ok = true; detail = '';
 try
