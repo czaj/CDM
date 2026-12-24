@@ -64,7 +64,12 @@ if ~isfield(IN,'Xzinf'), IN.Xzinf = zeros(size(IN.Y,1),0); end
 
 %% Krinsky-Robb draws of the parameter vector
 
-rng(EO.NSim + 20260829,'twister'); % reproducible across runs
+% Fixed seed, so the draws are reproducible across runs. The caller's stream is put
+% back on exit - otherwise every random number drawn after CDM_post (the next
+% replication of a simulation study, say) would restart from this seed.
+previousRng = rng;
+restoreRng = onCleanup(@() rng(previousRng)); %#ok<NASGU>
+rng(EO.NSim + 20260829,'twister');
 V = Results.ihess;
 V(~isfinite(V)) = 0;
 V = (V+V')/2;

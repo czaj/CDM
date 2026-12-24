@@ -138,6 +138,22 @@ if ~isempty(Rpoiss)
 end
 report('predicted count distribution sums to one',ok,detail);
 
+% CDM_post seeds its Krinsky-Robb draws; the caller's random stream must come back untouched
+ok = false; detail = '';
+if ~isempty(Rpoiss)
+    try
+        stateBefore = rng; % no reseeding here: the checks below keep their own draws
+        Rrep = CDM_post(Rpoiss,struct('NSim',300,'Display',0));
+        stateAfter = rng;
+        ok = isequal(stateBefore,stateAfter) && isequal(Rrep.CS.PerTrip,Rpoiss.CS.PerTrip);
+        detail = sprintf('stream restored %d, same intervals on a second call %d', ...
+            isequal(stateBefore,stateAfter),isequal(Rrep.CS.PerTrip,Rpoiss.CS.PerTrip));
+    catch ME
+        detail = ME.message;
+    end
+end
+report('CDM_post leaves the caller''s random stream alone',ok,detail);
+
 %% Model comparison
 ok = true; detail = '';
 try
