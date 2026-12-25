@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (26 December 2026)
 
 Changes since version 1.0.0 (12 December 2026): an audit of the whole package in December 2026.
 The archived version 1.0.0 has every defect listed here. **To find out whether a stored result is
