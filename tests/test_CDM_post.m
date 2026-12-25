@@ -273,6 +273,30 @@ if ~isempty(Rpoiss)
 end
 report('CDM_post labels the intervals with CIlevel',ok,detail);
 
+%% Size of the count-fit test
+% The model is right in every sample, so the test should reject it in 5 percent of them, or
+% less (it is conservative). A degree of freedom less for every parameter, as it used to be,
+% rejected this model in three samples out of four.
+ok = false; detail = '';
+streamState = rng; rng(20261225)
+try
+    nRep = 40; nS = 500; pFit = NaN(nRep,1); dfFit = pFit;
+    XS = [ones(nS,1),randn(nS,7)]; bS = [0.8;0.2*(-0.8).^(0:6)'];
+    for q = 1:nRep
+        B_backup = [];
+        [IN,Res,EO,OO] = cdm_test_clean(struct('Xa',XS,'Y',poissrnd(exp(XS*bS))),struct('NP',nS,'NCT',1,'Display',0));
+        OO.Display = 'off'; OO.OutputFcn = [];
+        Rs = CDM_post(CDM(IN,Res,EO,OO),struct('NSim',2));
+        pFit(q) = Rs.CountFit.pValue; dfFit(q) = Rs.CountFit.df-(sum(Rs.CountFit.Predicted*nS >= 1)-1);
+    end
+    ok = mean(pFit < 0.05) <= 0.15 && all(dfFit == 0);
+    detail = sprintf('a correct model with 8 parameters is rejected in %d of %d samples',sum(pFit < 0.05),nRep);
+catch ME
+    detail = ME.message;
+end
+rng(streamState) % the checks below keep their own draws
+report('count-fit test does not reject correct models',ok,detail);
+
 %% Model comparison
 ok = true; detail = '';
 try

@@ -29,8 +29,9 @@ function Results = CDM_post(Results,EstimOpt)
 %                 Margins.AME         the derivative dE[Y]/dx
 %                 Margins.Elasticity  the elasticity of E[Y], for positive variables
 %                 Margins.Discrete    E[Y] at x = 1 less E[Y] at x = 0, for 0/1 variables
-%   CountFit    observed against predicted count frequencies and a Pearson
-%               chi-square with its degrees of freedom and p-value
+%   CountFit    observed against predicted count frequencies (k, Observed, Predicted)
+%               and Pearson's statistic over the cells with an expected count of one or
+%               more (Chi2), with df = cells-1 and its p-value (pValue)
 %
 % The effects are total effects. A variable moves in every equation that holds it: in the
 % count equation, in the participation equation of a hurdle model (which holds all of Xa
@@ -42,6 +43,15 @@ function Results = CDM_post(Results,EstimOpt)
 % if need be in another unit (a + c*x). Other functions of a variable - a square, a
 % logarithm, an interaction, in Xa as well - stay where they are, and a variable that is
 % not in Xa has no row in Margins.
+%
+% The degrees of freedom of the count fit do not fall with the number of parameters: these
+% are estimated by maximum likelihood from the individual data, not from the frequencies.
+% The statistic then lies between chi2(cells-1-k) and chi2(cells-1) (Chernoff and Lehmann
+% 1954, Annals of Mathematical Statistics 25, 579-586), with covariates near the latter or
+% below it. The p-value is that of chi2(cells-1), the conservative bound: a small one speaks
+% against the model, a large one is weak evidence for it. For a test that takes the
+% estimation into account (Andrews 1988) see Cameron and Trivedi (2013, sec. 5.3). With
+% weights (INPUT.W) the statistic has no chi2 distribution.
 %
 % Consumer surplus per trip is -1/beta_tc (Hellerstein and Mendelsohn 1993). Per
 % person it is E[Y]/(-beta_tc), where E[Y] follows the sampling scheme - see
@@ -253,7 +263,10 @@ end
 Exp = Pk;
 keep = Exp*nObs >= 1; % cells too thin for a chi-square contribution
 chi2 = nObs*sum((Obs(keep)-Exp(keep)).^2./Exp(keep));
-df = max(1,sum(keep)-1-EO.Params);
+df = sum(keep)-1; % the parameters are not estimated from these frequencies, see the header
+if df < 1
+    df = NaN;
+end
 
 Results.CountFit = struct('k',kk(:),'Observed',Obs,'Predicted',Exp, ...
     'Chi2',chi2,'df',df,'pValue',1-chi2cdf(chi2,df));
