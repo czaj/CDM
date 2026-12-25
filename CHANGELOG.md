@@ -35,7 +35,7 @@ The last column has the largest effects seen, mostly in simulated data; other da
 | Panels (`NCT` > 1) | weights that differ between the observations of a respondent | first version | the weight of the first observation was used for all |
 | All | `INPUT.Xnb` given while `NB = 0` | first version | pseudo-R² against a Poisson instead of a Negative Binomial null model |
 | **Hybrid** (`CDM_hybrid`) | first indicator of a factor worded against most of its other indicators | 16 October 2026 | a wrong optimum, LL 10 to 79 points too low: loading of the first indicator zero, sign of the latent effect reversed, no standard errors |
-| Hybrid | `StepTolerance` or `OptimalityTolerance` in `EstimOpt`, called as `CDM_hybrid(INPUT,Results,EstimOpt,...)` | 16 October 2026 | all model options were ignored: a Poisson model without truncation |
+| Hybrid | `StepTolerance` or `OptimalityTolerance` in `EstimOpt`, called as `CDM_hybrid(INPUT,Results,EstimOpt,...)` | 16 October 2026 | all model options were ignored: a Poisson model without truncation; or the call stopped |
 | Simulation studies | `CDM_post` called inside the loop | 29 August 2026 | it reset the random number stream: every replication after the first call used the same random numbers |
 
 **Numbers to replace** - no new estimation: load the stored result and call the function again. (Only
@@ -78,7 +78,7 @@ hurdle models with `Xnb` or `Censored` estimated with version 1.0.0 have to be e
 
 - README: batch runs, output files, all options, required toolboxes; the options and results of `CDM_post`; the citation link of Englin and Shonkwiler (1995). HYBRID.md: how to check the quadrature and release the standard errors of a table. AGENTS.md: rules and a complete example for AI coding agents.
 - `CDM_demo` saves one workbook per model.
-- Tests: about 240 checks (100 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
+- Tests: 237 checks (128 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
 
 ## 1.0.0 (12 December 2026)
 
