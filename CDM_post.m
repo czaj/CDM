@@ -41,8 +41,9 @@ function Results = CDM_post(Results,EstimOpt)
 %   dE[Y]/dx = dP/dx * E[Y|taking part] + P * dE[Y|taking part]/dx
 % A column of Xnb, Xzinf or Xh belongs to a column of Xa when it holds the same variable,
 % if need be in another unit (a + c*x). Other functions of a variable - a square, a
-% logarithm, an interaction, in Xa as well - stay where they are, and a variable that is
-% not in Xa has no row in Margins.
+% logarithm, an interaction, in Xa as well - stay where they are, and so do the other dummies
+% of a set (regions, say): Margins.Discrete is not the change from one region to another. A
+% variable that is not in Xa has no row in Margins.
 %
 % The degrees of freedom of the count fit do not fall with the number of parameters: these
 % are estimated by maximum likelihood from the individual data, not from the frequencies.

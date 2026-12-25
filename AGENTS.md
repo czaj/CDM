@@ -63,6 +63,8 @@ After you estimate a model for the user, always tell the user where the results 
 - Set `EstimOpt.TC_par_index` explicitly. Without it the travel cost column is guessed from `NamesA` (cost, koszt, price, fee), and consumer surplus is `-1/beta` of that column.
 - `CDM_post`: `Margins` are total effects on E[Y], through every equation that holds the variable; the derivative in `Margins.AME`, for a 0/1 variable quote the change from 0 to 1 in `Margins.Discrete`. A square, logarithm or interaction of the variable stays where it is, so do not quote `Margins` for such a variable. The p-value in `CountFit` is conservative and not meant for weighted data; do not choose a model by it alone.
 - `CDM_hybrid` takes raw matrices: do not pass them through `DataCleanCDM`. Read `HYBRID.md` first; its tables withhold standard errors (`NaN`) until the quadrature has been checked: refit with more nodes, compare, set `Results.QuadratureChecked = true; Results.QuadratureStable = true;` and call `CDM_hybrid_output(Results)` (the lines are in `HYBRID.md`). Do not set the two fields without the comparison, and do not quote the local standard errors from the footer.
+- Stored results of earlier versions: look the model up in section A of `CHANGELOG.md` before you compare with them or cite them. Marginal effects of a hurdle model computed before 25 December 2026 are wrong: call `CDM_post` again.
+- Every change of behaviour gets an entry in the section "Unreleased" of `CHANGELOG.md`: a defect that changed results is one line of section A, with the model, the exact condition, since when, and the size of the effect.
 - Do not change the Tools repository from here; report problems in it separately.
 
 ## Conventions of the package owner
