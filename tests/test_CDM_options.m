@@ -1150,6 +1150,78 @@ end
 report('A31','too few names for the columns of Xa',ok,false,detail);
 
 
+%% A37 - one respondent whom a right-censored on-site model finds nearly impossible
+% With P(Y >= C) between 1e-8 and 1e-4 the rounding errors of the sums over k < C, divided by it,
+% went into the Hessian: the standard errors of all parameters were off by up to 50 percent.
+% Reference: the numerical Hessian of the log-likelihood (HessEstFix = 3).
+ok = true; detail = '';
+streamState = rng;
+try
+    worst = 0; m = 1000;
+    for rep = 1:6
+        rng(3000+rep,'twister')
+        clear INPUT
+        INPUT.Xa = [ones(m,1),4+30*rand(m,1),randn(m,1)]; INPUT.Xa(1,:) = [1,30+6*rep,0];
+        p = 1./(1+0.1*exp(INPUT.Xa*[1.5;-0.05;0.2])); % NB2, alpha = 0.1: an on-site count less one is NB with theta+1
+        INPUT.Y = min(1+nbinrnd(11,p),12); INPUT.Y(1) = 12;
+        EstimOpt = struct('NP',m,'NCT',1,'Display',0,'NB',1,'Truncated',2,'Censored',12);
+        s = zeros(4,2);
+        for q = 1:2
+            EstimOpt.HessEstFix = 3*(q-1); B_backup = [];
+            [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+            R = CDM(IN,Res,EO,quietOptim(OO)); s(:,q) = R.std;
+        end
+        worst = max([worst;abs(s(:,1)./s(:,2)-1)]);
+    end
+    ok = worst < 1e-3;
+    detail = sprintf('s.e. within %.2g of those from the numerical Hessian',worst);
+catch ME
+    ok = false; detail = ME.message;
+end
+rng(streamState)
+report('A37','an improbable respondent in a censored on-site sample',ok,false,detail);
+
+
+%% A38 - standard errors between overdispersion and the Poisson boundary
+% ln(alpha) of -5 to -9: the curvature with respect to it is of the order 1e-3 and less, which
+% was the size of the noise. The three samples had the standard errors of beta off by 9 to 25 percent.
+ok = true; detail = '';
+streamState = rng;
+try
+    cases = {4015,0.002,2,4,1; 4005,0.01,0,4,2; 4012,0,1,8,1}; % seed, alpha, truncation, censoring, NB type
+    rel = NaN(1,3);
+    for q = 1:3
+        [seed,a,tr,C,type] = cases{q,:};
+        rng(seed,'twister'); m = 1000;
+        clear INPUT
+        INPUT.Xa = [ones(m,1),4+36*rand(m,1),randn(m,1)]; lam = exp(INPUT.Xa*[1.6;-0.045;0.25]);
+        if a == 0, y = poissrnd(lam); else, y = nbinrnd(1/a,1./(1+a*lam)); end
+        if tr == 2, y = y+1; elseif tr == 1, INPUT.Xa = INPUT.Xa(y > 0,:); y = y(y > 0); end
+        INPUT.Y = y; m = numel(y);
+        EstimOpt = struct('NP',m,'NCT',1,'Display',0,'NB',1,'NBtype',type,'Truncated',tr,'Censored',C);
+        w0 = warning('off','all'); B_backup = [];
+        [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+        R = CDM(IN,Res,EO,quietOptim(OO));
+        warning(w0);
+        H = zeros(4); % central differences of the gradient, with a step that is large enough
+        for j = 1:4
+            e = double((1:4)' == j); h = 1e-4; if j == 2, h = 1e-5; end
+            [~,gp] = LL_CDM(R.INPUT.Y,R.INPUT.Xa,R.INPUT.Xnb,R.INPUT.Xzinf,R.EstimOpt,R.bhat+h*e);
+            [~,gm] = LL_CDM(R.INPUT.Y,R.INPUT.Xa,R.INPUT.Xnb,R.INPUT.Xzinf,R.EstimOpt,R.bhat-h*e);
+            H(:,j) = sum(gp-gm,1)'/(2*h);
+        end
+        s = sqrt(diag(inv((H+H')/2)));
+        rel(q) = max(abs(R.std(1:3)./s(1:3)-1));
+    end
+    ok = all(rel < 2e-3);
+    detail = sprintf('s.e. of beta within %.1g, %.1g and %.1g',rel);
+catch ME
+    ok = false; detail = ME.message;
+end
+rng(streamState)
+report('A38','standard errors close to the Poisson boundary',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

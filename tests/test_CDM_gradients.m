@@ -268,6 +268,45 @@ for Truncated = [0 1 2]
     end
 end
 
+%% Noise of the gradient, as the Hessian sees it
+% fminunc differences the gradient with a step of 1.5e-8. Rounding errors divided by a small
+% probability of the censored cell, or larger than the curvature with respect to ln(alpha), made
+% the standard errors wrong: in an on-site sample one improbable respondent was enough.
+% Reference: central differences of the same gradient with a step of 1e-4.
+streamState = rng; rng(3,'twister')
+m = 300; XaN = [ones(m,1),randn(m,1)]; lamN = exp(XaN*[0.6;0.5]);
+for Truncated = [0 1 2]
+    noise = 0; status = 'ok';
+    for Ct = [0 4 15]
+        YN = poissrnd(lamN) + (Truncated > 0);
+        if Ct > 0, YN = min(YN,Ct); YN(1:10) = Ct; end
+        for lnTheta = [3.4 5.2 7 9 14]
+            for NBtype = [2 1]
+                EstimOpt = struct('NB',1,'Zinf',0,'Truncated',Truncated,'Censored',Ct, ...
+                    'NVarA',2,'NVarNB',1,'NVarZinf',0,'RealMin',0,'NBtype',NBtype);
+                b = [0.6;0.5;-lnTheta]; Hf = zeros(3); Hc = zeros(3);
+                try
+                    for i = 1:3
+                        e = double((1:3)' == i); h = sqrt(eps)*max(abs(b(i)),1); bp = b+h*e;
+                        Hf(:,i) = (sumGrad(YN,XaN,EstimOpt,bp)-sumGrad(YN,XaN,EstimOpt,b))/(bp(i)-b(i));
+                        Hc(:,i) = (sumGrad(YN,XaN,EstimOpt,b+1e-4*e)-sumGrad(YN,XaN,EstimOpt,b-1e-4*e))/2e-4;
+                    end
+                    s = 1./sqrt(diag(Hc(1:2,1:2))); % in units of the standard errors of beta
+                    noise = max([noise;abs(Hf(1,2)-Hc(1,2))*s(1)*s(2);abs(Hf(1:2,3)-Hc(1:2,3)).*s;abs(Hf(3,3)-Hc(3,3))]);
+                catch ME
+                    status = ['FAIL: ' ME.message];
+                end
+            end
+        end
+    end
+    if ~(noise < 1e-3), status = 'FAIL'; end
+    if strcmp(status,'ok'), nPass = nPass + 1; else, nFail = nFail + 1; end
+    if verbose
+        fprintf('noise of the Hessian of NB models, truncation %d: %9.2e   %s\n',Truncated,noise,status);
+    end
+end
+rng(streamState)
+
 if verbose
     fprintf('\ntest_CDM_gradients: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
 end
@@ -339,4 +378,12 @@ for i = 1:numel(eta)
     r(i) = -m - log(sum(exp(logf-m)));
     if Truncated == 1, r(i) = r(i) + log(-expm1(logp0)); end
 end
+end
+
+
+function g = sumGrad(Y,Xa,EstimOpt,b)
+% sumGrad is the gradient that the optimizer is given: LL_CDM summed over the observations.
+n = numel(Y);
+[~,g] = LL_CDM(Y,Xa,ones(n,1),zeros(n,0),EstimOpt,b);
+g = sum(g,1)';
 end

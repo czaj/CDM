@@ -235,7 +235,7 @@ elseif NB == 1
             % so the incomplete beta is used throughout.
             if Censored > 1
                 survS = betainc(xC,Censored-1,cTh1+1);
-                tailC = survS < 1e-8 | cTh1 > thetaLarge;
+                tailC = survS < tailSmall | cTh1 > thetaLarge;
                 ftmp(tailC) = survS(tailC);
                 if any(sumC) % see survC
                     ftmp(sumC) = nbSurvival(cfit(sumC,1),cTh1(sumC),Censored,true);
@@ -350,9 +350,9 @@ if nargout == 2
                 cLam = Lam(iC,:);
                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored,1))-vec),2);
                 gtmp = gtmp./ftmp;
-                % Far in the upper tail the sum above is rounding noise divided by a tiny
-                % ftmp (1e15 and more where the derivative is 29). It telescopes to C*f(C).
-                tailC = ftmp < 1e-8;
+                % In the upper tail the sum above is rounding noise divided by a tiny ftmp
+                % (1e15 and more where the derivative is 29). It telescopes to C*f(C).
+                tailC = ftmp < tailSmall;
                 if any(tailC)
                     gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - lnP(tailC));
                 end
@@ -370,7 +370,7 @@ if nargout == 2
 
                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored-1,1))-vec),2);
                 gtmp = gtmp./ftmp;
-                tailC = ftmp < 1e-8; % as above; here the sum telescopes to (C-1)*f(C-1)
+                tailC = ftmp < tailSmall; % as above; here the sum telescopes to (C-1)*f(C-1)
                 if any(tailC)
                     gtmp(tailC) = exp((Censored-1)*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored-1) - lnP(tailC));
                 end
@@ -392,7 +392,7 @@ if nargout == 2
 %                 gtmp = sum(exp(vec.*fitc -cLam-gammaln(vec+1)) .* (cLam(:,ones(Censored,1))-vec),2);
 %                 ftmp = (1 - sum(exp(vec.*fitc - clam - gammaln(vec+1)),2))./(1 - exp(-clam));
                 gtmp = gtmp./ftmp;
-                tailC = ftmp < 1e-8; % as above
+                tailC = ftmp < tailSmall; % as above
                 if any(tailC)
                     gtmp(tailC) = exp(Censored*log(cLam(tailC)) - cLam(tailC) - gammaln(Censored) - lnP(tailC));
                 end
@@ -436,6 +436,7 @@ if nargout == 2
 
                 dtr = exp(theta.*logThetaLam).*(Lam + (theta+Lam).*logThetaLam);
                 dtr = dtr./((theta+Lam).*(-expm1(theta.*logThetaLam)));
+                dtr(large) = truncLargeTheta(Lam(large),theta(large));
                 dnb = dnb - dtr.*theta;
             end
             dTheta = dnb; % gnb = dTheta.*Xnb, since d(log theta)/d(gamma) = -Xnb
@@ -517,6 +518,8 @@ if nargout == 2
 
                     gtruncnb = exp(theta.*logThetaLam).*(Lam + (theta+Lam).*logThetaLam);
                     gtruncnb = gtruncnb./((theta+Lam).*(-expm1(theta.*logThetaLam)));
+                    largeT = theta > thetaLarge;
+                    gtruncnb(largeT) = truncLargeTheta(Lam(largeT),theta(largeT));
                     dTheta = dTheta - gtruncnb.*theta;
                 end
             end
@@ -568,7 +571,7 @@ function [gC,dThetaC] = censoredTail(gC,dThetaC,ftmp,lnP,XaC,th,lam,fit,C,strati
 % gC is the derivative with respect to beta at fixed theta (times Xa), dThetaC the
 % derivative with respect to s = Xnb*gamma - the same quantities as in the main function.
 % lnP is the logarithm of ftmp, see logTail.
-tail = find(ftmp < 1e-8);
+tail = find(ftmp < tailSmall);
 if isempty(tail)
     return
 end
@@ -644,17 +647,49 @@ function [lnf,dlnf] = nbLargeTheta(k,fit,theta)
 % nbLargeTheta is the logarithm of the Negative Binomial probability of k at a large theta,
 % and its derivative with respect to log(theta). The terms of order theta*log(theta) are
 % taken out by hand, with Stirling's series for ln(gamma) and psi (the first term left out is
-% of the order k/theta^4); what remains is the Poisson probability and
+% of the order k/theta^6); what remains is the Poisson probability and
 % corrections of the order k^2/theta.
 r = exp(fit)./theta;
-lnf = (theta+k-0.5).*log1p(k./theta) - k - k./(12*theta.*(theta+k)) - gammaln(k+1) + k.*fit - (theta+k).*log1p(r);
+lnf = (theta+k-0.5).*log1p(k./theta) - k - k./(12*theta.*(theta+k)) ...
+    + k.*(3*theta.^2+3*theta.*k+k.^2)./(360*(theta.*(theta+k)).^3) - gammaln(k+1) + k.*fit - (theta+k).*log1p(r);
 if nargout > 1
-    dPsi = log1p(k./theta) + k./(2*theta.*(theta+k)) + k.*(2*theta+k)./(12*theta.^2.*(theta+k).^2); % psi(theta+k) - psi(theta)
-    dlnf = theta.*(dPsi - log1p(r) + (exp(fit)-k)./(theta+exp(fit)));
+    % psi(theta+k) - psi(theta) is log1p(k/theta) and these terms:
+    dPsi = k./(2*theta.*(theta+k)) + k.*(2*theta+k)./(12*theta.^2.*(theta+k).^2) ...
+        - k.*(2*theta+k).*(2*theta.^2+2*theta.*k+k.^2)./(120*(theta.*(theta+k)).^4);
+    dlnf = theta.*(log1pRest((k-exp(fit))./(theta+exp(fit))) + dPsi); % log1p(k/theta) and log1p(r) in one
 end
 
 
 function t = thetaLarge
 % thetaLarge is the theta from which on the main function and the tail functions use
-% nbLargeTheta. The two forms agree there to 1e-11.
-t = 1e4;
+% nbLargeTheta. The two forms agree there to 1e-12. It used to be 1e4: up to there the curvature
+% with respect to ln(alpha) can be smaller than the noise of the Hessian.
+t = 200;
+
+
+function p = tailSmall
+% tailSmall is the probability P(Y >= C) below which the derivatives of the censored cell come
+% from closed forms and from sums over k >= C. The sums over k < C are off by 1e-16 to 1e-12,
+% which is divided by P and, in the Hessian, by a step of 1e-8. At 1e-8, as it used to be,
+% one improbable respondent (P = 1e-7) could spoil the standard errors of an on-site sample.
+p = 1e-4;
+
+
+function d = truncLargeTheta(lam,theta)
+% truncLargeTheta is the term of the zero-truncation in the derivative with respect to
+% log(theta), P(0)/(1-P(0)) * (ln(theta/(theta+lambda)) + lambda/(theta+lambda)), at a large theta
+v = lam./(theta+lam);
+lnP0 = theta.*log1p(-v);
+d = exp(lnP0).*log1pRest(-v)./(-expm1(lnP0));
+
+
+function y = log1pRest(x)
+% log1pRest is log(1+x) - x, by its series where the two terms would cancel
+y = log1p(x) - x;
+small = abs(x) < 0.05;
+xs = x(small);
+s = 0;
+for m = 14:-1:2
+    s = (-1)^(m+1)/m + xs.*s;
+end
+y(small) = xs.^2.*s;
