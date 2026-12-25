@@ -26,7 +26,10 @@ before estimation.
 
 Identification uses unit residual variance and no structural intercept. Each
 item loads on one factor, each factor has at least three indicators, and its
-first loading is constrained positive to fix orientation. Ordered thresholds
+first loading is constrained positive to fix orientation: the factor points in
+the direction of its first indicator, and an item worded against that one has a
+negative loading (its starting value takes the sign of the covariance of the
+two items). Ordered thresholds
 replace item intercepts. Independent latent disturbances are a maintained
 restriction, not evidence that the underlying motivations are independent.
 Three indicators alone do not establish construct validity or empirical

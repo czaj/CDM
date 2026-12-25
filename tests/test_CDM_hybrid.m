@@ -7,7 +7,7 @@ nFail = 0;
 checks = {@factorisation,@selection,@missingItems,@gradients, ...
     @multifactor,@nestedRestriction,@quadrature,@highOrderQuadrature, ...
     @normalGrid,@logseriesSelection,@logseriesGradient,@logseriesLimit, ...
-    @invalidInputs,@syntheticEvidence,@estimation};
+    @invalidInputs,@syntheticEvidence,@estimation,@reversedItem};
 for c = 1:numel(checks)
     try
         detail = checks{c}();
@@ -365,6 +365,20 @@ assert(abs(R.bhat(L.gamma)-0.35)<0.3,'Structural coefficient recovery failed.');
 assert(abs(R.LL-sum(R.LLdetailed)) < 1e-8,'Detailed likelihood does not add up.');
 assert(R.LL >= sum(LL_CDM_hybrid(target,R.INPUT,R.EstimOpt))-1e-5,'Fit worse than known generating parameters.');
 detail = sprintf('Poisson fit: beta %s; latent effect %.3f (true .55)',mat2str(R.bhat(L.beta)',3),R.bhat(L.delta));
+end
+
+function detail = reversedItem
+% The first item recoded as K+1-I turns the factor round and nothing else. From the default
+% start the fit used to end with a first loading of zero, 10 to 80 log-likelihood units lower.
+[I,E] = synthetic(700,1,20261016); E.NNodes = 15;
+A = CDM_hybrid(I,E);
+I.Xmea(:,1) = max(I.Xmea(:,1))+1-I.Xmea(:,1);
+B = CDM_hybrid(I,E); L = B.Layout;
+assert(all(A.EstimOpt.InitialValues(L.loading(2:3))==0.7),'Items worded alike must start as before.');
+assert(abs(A.LL-B.LL)<1e-3,'Log-likelihood %.4f, with item 1 recoded %.4f.',A.LL,B.LL);
+assert(abs(A.bhat(L.delta)+B.bhat(L.delta))<1e-2 && all(B.Parameters.loadings(2:3)<0) && B.Parameters.loadings(1)>0.1, ...
+    'Orientation: latent effects %.3f and %.3f.',A.bhat(L.delta),B.bhat(L.delta));
+detail = sprintf('LL %.4f / %.4f, latent effect %.3f / %.3f',A.LL,B.LL,A.bhat(L.delta),B.bhat(L.delta));
 end
 
 function [I,E] = example(n)

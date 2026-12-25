@@ -194,7 +194,7 @@ for l = 1:L
     for j = 1:O.NVarStr, labels{end+1,1} = sprintf('LV%d<- %s',l,namesStr{j}); end
 end
 layout.loading = (numel(b)+(1:J))';
-b = [b;0.7*ones(J,1)]; b(layout.loading(anchor)) = log(0.7);
+b = [b;0.7*startSigns(I,factor,anchor)]; b(layout.loading(anchor)) = log(0.7);
 for j = 1:J
     prefix = 'loading'; if anchor(j), prefix = 'log(anchor loading)'; end
     labels{end+1,1} = sprintf('%s:%s',prefix,namesMea{j});
@@ -233,6 +233,21 @@ if ~O.EvaluateOnly && (O.SaveXLS || O.SaveTxtOutput)
         error('CDM_hybrid:MissingTools','Add the companion Tools folder for standard output, or set SaveXLS=0 and SaveTxtOutput=0.');
     end
     O = setupDceOutputDefaults(O);
+end
+end
+
+function s = startSigns(I,factor,anchor)
+% Signs of the starting loadings: that of the covariance with the first item of the factor
+% (weighted, over the rows where both are observed). The first loading is positive by
+% construction. From +0.7 for all, a first item worded against most of the others ended
+% with a loading of zero: the optimizer kept the direction of the majority, and a wrong optimum.
+s = ones(numel(factor),1);
+for j = find(~anchor)'
+    a = find(anchor & factor==factor(j),1);
+    both = ~isnan(I.Xmea(:,a)) & ~isnan(I.Xmea(:,j));
+    if ~any(both), continue; end
+    w = I.W(both)/sum(I.W(both)); x = I.Xmea(both,a); y = I.Xmea(both,j);
+    if w'*((x-w'*x).*(y-w'*y))<0, s(j) = -1; end
 end
 end
 
