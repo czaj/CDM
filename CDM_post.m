@@ -123,7 +123,7 @@ if EO.NB == 1 && EO.Truncated > 0
 end
 [L,p] = chol(V,'lower');
 if p ~= 0
-    L = chol(nearestSPD(V),'lower');
+    L = chol(nearestSPD(V))'; % the form that nearestSPD tests; 'lower' can fail for the same matrix
 end
 Bsim = b + L*randn(numel(b),EO.NSim);
 

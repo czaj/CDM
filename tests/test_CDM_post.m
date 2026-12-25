@@ -291,6 +291,29 @@ if ~isempty(Rpoiss)
 end
 report('CDM_post labels the intervals with CIlevel',ok,detail);
 
+% A covariance matrix that is not positive definite is replaced by the nearest one that is. The
+% factorization of that one could still fail: "Matrix must be positive definite".
+ok = false; detail = '';
+streamState = rng; rng(77,'twister')
+try
+    nStop = 0; nNot = 0;
+    for q = 1:80
+        [Qr,~] = qr(randn(4)); Vq = Qr*diag(10.^(-2-4*rand(4,1)).*[1;1;1;-1])*Qr'; Vq = (Vq+Vq')/2;
+        [~,p] = chol(Vq); nNot = nNot+(p > 0);
+        try
+            CDM_post(struct('bhat',bA,'ihess',Vq,'EstimOpt',Eb1,'INPUT',setfield(INb,'Xnb',zeros(m,0))),struct('NSim',2)); %#ok<SFLD>
+        catch
+            nStop = nStop+1;
+        end
+    end
+    ok = nStop == 0 && nNot == 80;
+    detail = sprintf('%d matrices that are not positive definite, %d stopped',nNot,nStop);
+catch ME
+    detail = ME.message;
+end
+rng(streamState)
+report('covariance matrix that is not positive definite',ok,detail);
+
 %% Size of the count-fit test
 % The model is right in every sample, so the test should reject it in 5 percent of them, or
 % less (it is conservative). A degree of freedom less for every parameter, as it used to be,
