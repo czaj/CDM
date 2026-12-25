@@ -1,7 +1,9 @@
 % function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,W,EstimOpt,OptimOpt,b0)
 function [LL,g,h]= LL_CDM_MATlike(Y,Xa,Xnb,Xzinf,W,EstimOpt,OptimOpt,b0,LLunusable)
 % LL_CDM_MATlike wraps LL_CDM for fminunc/fmincon: it sums the weighted
-% log-likelihood and, when asked, returns the gradient and a BHHH Hessian.
+% log-likelihood and, when asked, returns the gradient and a BHHH Hessian for the
+% search: the outer product of the weighted scores. With unequal weights it is not
+% the information matrix (CDM does not take standard errors from it then).
 % LLunusable (optional) is the value reported for a point that cannot be evaluated.
 %
 % See also CDM, LL_CDM

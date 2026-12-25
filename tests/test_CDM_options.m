@@ -1268,6 +1268,54 @@ end
 report('A40','default standard errors for every algorithm',ok,false,detail);
 
 
+%% A41 - BHHH with weights
+% A respondent with the weight 3 is three respondents: the same standard errors as with repeated
+% rows (weights are rescaled to unit mean, hence the factor). The weights used to be squared.
+ok = true; detail = '';
+try
+    wt = randi(3,n,1); INb = struct('Xa',Xa,'Y',nbinrnd(2,2./(2+Lam)),'W',wt); rep = repelem((1:n)',wt); INr = struct('Xa',Xa(rep,:),'Y',INb.Y(rep));
+    fac = sqrt(numel(rep)/n); fix41 = {{'HessEstFix',1},{'HessEstFix',2},{}}; rel = zeros(1,3); squared = zeros(1,3);
+    for q = 1:3
+        [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INb,struct(''NP'',n,''NCT'',1,''Display'',0,''NB'',1,fix41{q}{:}))'); OO = quietOptim(OO); OO.OptimalityTolerance = 1e-8; OO.StepTolerance = 1e-12;
+        B_backup = []; Rw = CDM(IN,Res,EO,OO);
+        [IN,Res,EO] = cdm_test_clean(INr,struct('NP',numel(rep),'NCT',1,'Display',0,'NB',1,fix41{q}{:}));
+        B_backup = []; Rr = CDM(IN,Res,EO,OO);
+        rel(q) = max(abs(Rw.std./(fac*Rr.std)-1));
+        [~,sc] = LL_CDM(Rw.INPUT.Y,Rw.INPUT.Xa,Rw.INPUT.Xnb,Rw.INPUT.Xzinf,Rw.EstimOpt,Rw.bhat); sc = sc.*Rw.INPUT.W;
+        squared(q) = max(abs(sqrt(diag(inv(sc'*sc)))./Rw.std-1));
+    end
+    % the Hessian supplied to the optimizer has the weights squared: not used for standard errors, also with HessEstFix = 0
+    [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INb,struct(''NP'',n,''NCT'',1,''Display'',0,''NB'',1,''HessEstFix'',0))'); OO = quietOptim(OO); OO.OptimalityTolerance = 1e-8; OO.StepTolerance = 1e-12;
+    OO.Algorithm = 'trust-region'; OO.Hessian = 'user-supplied'; B_backup = []; Rt = CDM(IN,Res,EO,OO); relT = max(abs(Rt.std./Rw.std-1));
+    ok = all(rel < 1e-4) && all(squared(1:2) > 0.02) && Rt.EstimOpt.HessEstFix == 5 && relT < 1e-3;
+    detail = sprintf('distance from the model of the repeated rows: HessEstFix 1, 2 %.1g, %.1g, default %.1g; trust-region with HessEstFix = 0 uses %d, %.1g from the default',rel,Rt.EstimOpt.HessEstFix,relT);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A41','BHHH standard errors with weights',ok,false,detail);
+
+
+%% A42 - robust standard errors with weights
+% The scores times the weights in the middle, the information with the weights once outside: the
+% covariance matrix for sampling weights
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'Y',nbinrnd(1,1./(1+Lam)),'W',unifrnd(0.2,3,n,1)); w0 = warning('off','hessianDiagnostics:InformationMatrixEquality'); rel = zeros(1,2);
+    for q = 1:2 % observed Hessian and BHHH outside
+        [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INb,struct(''NP'',n,''NCT'',1,''Display'',0,''RobustStd'',1,''HessEstFix'',9-4*q))');
+        B_backup = []; R = CDM(IN,Res,EO,quietOptim(OO)); w = R.INPUT.W; lam = exp(Xa*R.bhat); sc = Xa.*(R.INPUT.Y-lam);
+        if q == 1, A = Xa'*(Xa.*(w.*lam)); else, A = sc'*(sc.*w); end
+        V = A\((sc.*w)'*(sc.*w))/A; rel(q) = max(abs(R.std./sqrt(diag(V))-1));
+    end
+    warning(w0);
+    ok = all(rel < 1e-5);
+    detail = sprintf('distance from an own calculation %.1g, %.1g (BHHH outside)',rel);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A42','robust standard errors with weights',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

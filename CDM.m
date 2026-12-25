@@ -74,7 +74,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 % o   3 - use numerical Hessian,
 % o   4 - use analytical Hessian (not derived for count models - falls back to 3),
 % o   5 - use central differences of the analytical gradient
-%     3 and 5 are the observed Hessian, evaluated anew at the estimates
+%     3 and 5 are the observed Hessian, evaluated anew at the estimates. Weights enter all of
+%     them once: BHHH is the sum of w*s*s' over the scores s of the observations
 %
 % Example:
 %    [INPUT,Results,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
@@ -544,13 +545,15 @@ if iscell(HessUpdateName)
     HessUpdateName = HessUpdateName{1};
 end
 
-if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(HessUpdateName,'lbfgs')))
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(HessUpdateName,'lbfgs')) || ...
+        (isequal(OptimOpt.Hessian,'user-supplied') && any(INPUT.W ~= 1)))
     % fmincon returns the quasi-Newton approximation it built on the way, not the
     % Hessian at the solution: the same estimates reached from two starting points
-    % came with standard errors 1.6% apart. With L-BFGS there is none at all.
+    % came with standard errors 1.6% apart. With L-BFGS there is none at all. The matrix
+    % that LL_CDM_MATlike supplies has the weights squared: good enough for the search only.
     EstimOpt.HessEstFix = 5 - 2*(EstimOpt.NumGrad == 1);
     if EstimOpt.Display == 1
-        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1 or with L-BFGS \n',EstimOpt.HessEstFix)
+        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1, with L-BFGS or with weights and a user-supplied Hessian \n',EstimOpt.HessEstFix)
     end
 end
 
@@ -649,10 +652,19 @@ Results.b0_old = b0;
 % log-likelihood, which is what the LL reported above is the sum of.
 Results.LLdetailed = -INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,Results.bhat);
 
-if EstimOpt.HessEstFix == 1
-    Results.jacobian = numdiff(@(B) INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),-Results.LLdetailed,Results.bhat,isequal(OptimOpt.FinDiffType, 'central'),EstimOpt.BActive);
-elseif EstimOpt.HessEstFix == 2
-    Results.jacobian = jacobianest(@(B) INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),Results.bhat);
+if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
+    % BHHH, the sum of w*s*s' over the scores s. The outer product of the weighted scores w*s
+    % (Results.jacobian) has the weights squared: that is the middle of the robust covariance
+    % matrix, not the information - with unequal weights the standard errors were too small.
+    if EstimOpt.HessEstFix == 1
+        Results.jacobian = numdiff(@(B) LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,Results.bhat),Results.bhat,isequal(OptimOpt.FinDiffType, 'central'),EstimOpt.BActive);
+    else
+        Results.jacobian = jacobianest(@(B) LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),Results.bhat);
+    end
+    Results.jacobian = Results.jacobian(:,EstimOpt.BActive == 1);
+    rootWeighted = sqrt(INPUT.W).*Results.jacobian;
+    Results.hess = rootWeighted'*rootWeighted;
+    Results.jacobian = INPUT.W.*Results.jacobian;
 elseif EstimOpt.HessEstFix == 3
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),1), Results.bhat);
 elseif EstimOpt.HessEstFix == 5
@@ -661,20 +673,13 @@ end
 
 
 if sum(EstimOpt.BActive == 0) > 0
-    if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-        Results.jacobian = Results.jacobian(:, EstimOpt.BActive == 1);
-        Results.hess = Results.jacobian'*Results.jacobian;
-    else
+    if EstimOpt.HessEstFix ~= 1 && EstimOpt.HessEstFix ~= 2
         Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
     end
     [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,ModelTag);
     Results.ihess = direcXpnd(Results.ihess,EstimOpt.BActive);
     Results.ihess = direcXpnd(Results.ihess',EstimOpt.BActive);
-    
 else
-    if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
-        Results.hess = Results.jacobian'*Results.jacobian;
-    end
     [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,ModelTag);
 end
 
