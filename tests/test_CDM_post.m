@@ -325,6 +325,54 @@ catch ME
 end
 report('LR test detects overdispersion',ok,detail);
 
+% Poisson against NB models that add more than ln(alpha): regressors in the mean, covariates
+% of overdispersion, the power P. The test used one degree of freedom for all of them.
+ok = false; detail = '';
+streamState = rng; rng(202)
+try
+    nC = 1200; XC = [ones(nC,1),5+45*rand(nC,1),randn(nC,2)];
+    YC = poissrnd(exp(XC*[1.5;-0.03;0.2;0.15])); % no overdispersion
+    base = struct('NP',nC,'NCT',1,'Display',0); nb = {'NB',1};
+    fits = { ... regressors, covariates of overdispersion, options
+        XC(:,1:2),[],{}; XC,[],{}; XC,[],nb; XC,XC(:,3:4),nb; XC,[],[nb,{'NBtype',1}]; XC,[],[nb,{'NBtype',3}]};
+    F = cell(1,6); w0 = warning('off','all');
+    for q = 1:6
+        B_backup = []; EO = base; IN = struct('Xa',fits{q,1},'Y',YC);
+        for c = 1:2:numel(fits{q,3}), EO.(fits{q,3}{c}) = fits{q,3}{c+1}; end
+        if ~isempty(fits{q,2}), IN.Xnb = fits{q,2}; end
+        [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+        OO.Display = 'off'; OO.OutputFcn = [];
+        F{q} = CDM(IN,Res,EO,OO);
+    end
+    warning(w0);
+    T1 = CDM_compare(F{2},F{3},0); T2 = CDM_compare(F{2},F{5},0); % NB2, NB1
+    T3 = CDM_compare(F{1},F{3},0); % two regressors more
+    T4 = CDM_compare(F{2},F{4},0); T5 = CDM_compare(F{2},F{6},0); % Xnb, NB-P
+    pOwn = 0.5*(1-chi2cdf(T3.statistic,2))+0.5*(1-chi2cdf(T3.statistic,3));
+    try, CDM_compare(F{2},CDM_compareStub(F{1}),0); refused = false; catch, refused = true; end
+    ok = T1.df == 1 && T2.df == 1 && T1.pValue > 0.05 && contains(T1.conclusion,'Poisson is adequate') && ...
+        T3.df == 3 && abs(T3.pValue-pOwn) < 1e-12 && T3.pValue < 0.01 && ~startsWith(T3.conclusion,'overdispersion') && ...
+        T4.df == 3 && isnan(T4.pValue) && T5.df == 2 && isnan(T5.pValue) && refused;
+    detail = sprintf('two regressors more: LR %.1f, df %d; two covariates in Xnb: LR %.2f, df %d, p %g; NB-P: df %d, p %g', ...
+        T3.statistic,T3.df,T4.statistic,T4.df,T4.pValue,T5.df,T5.pValue);
+catch ME
+    detail = ME.message;
+end
+rng(streamState)
+report('LR test of Poisson against larger NB models',ok,detail);
+
+% the log-likelihoods are printed in the order of the arguments, not by size
+ok = false; detail = '';
+try
+    big = Rn; big.LL = Rp.LL-1; % a model that failed to converge, say
+    txt = evalc('CDM_compare(Rp,big);');
+    ok = ~isempty(regexp(txt,sprintf('LL restricted: +%.4f\\s+LL unrestricted: +%.4f',Rp.LL,big.LL),'once'));
+    detail = sprintf('restricted %.4f, unrestricted %.4f',Rp.LL,big.LL);
+catch ME
+    detail = ME.message;
+end
+report('CDM_compare says which log-likelihood is which',ok,detail);
+
 % Voung: on data with a genuine excess of zeros, the zero-inflated model must win
 ok = true; detail = '';
 try
@@ -353,6 +401,11 @@ catch ME
     ok = false; detail = ME.message;
 end
 report('Voung test detects zero inflation',ok,detail);
+
+    function R = CDM_compareStub(R)
+        % a Poisson result with fewer regressors, declared to be an NB model
+        R.EstimOpt.NB = 1; R.EstimOpt.NVarNB = 1; R.EstimOpt.NBtype = 2;
+    end
 
 if verbose
     fprintf('test_CDM_post: %d passed, %d failed\n',nPass,nFail);

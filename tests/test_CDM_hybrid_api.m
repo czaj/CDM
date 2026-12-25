@@ -3,7 +3,7 @@ function nFail = test_CDM_hybrid_api(verbose)
 if nargin<1, verbose=1; end
 cdm_test_paths;
 nFail = 0;
-checks = {@preparation,@callingOrders,@objectiveWrapper,@mappedStarts,@quietFit};
+checks = {@preparation,@callingOrders,@objectiveWrapper,@mappedStarts,@quietFit,@comparisons};
 for j=1:numel(checks)
     try
         detail=checks{j}(); tag='ok';
@@ -93,6 +93,24 @@ A=CDM_hybrid(I,Results,O,P); B=CDM_hybrid(I,O,P);
 assert(abs(A.LL-B.LL)<1e-10 && max(abs(A.bhat-B.bhat))<1e-10);
 assert(~isfield(A,'OutputXLSX') && strcmp(A.OptimOpt.GradObj,'on'));
 detail='both entry forms follow identical analytic-gradient optimization without output';
+end
+
+function detail=comparisons
+% CDM_compare: a p-value only for hybrid models with a regular (or boundary) test.
+[I,O]=example; NB=CDM_hybrid(I,O);
+F=O; F.NB=0; P=CDM_hybrid(I,F);
+F.LogSeries=true; LS=CDM_hybrid(I,F); F.LatentActive=false; LS0=CDM_hybrid(I,F);
+F=O; F.LatentDistribution='selected'; S=CDM_hybrid(I,F);
+J=I; J.Xmea=[I.Xmea,I.Xmea(:,1)]; F=O; F.NamesMea=[O.NamesMea;{'Fourth'}]; M=CDM_hybrid(J,F);
+count=NB; count.EstimOpt=rmfield(count.EstimOpt,{'HybridVersion','LogSeries','LatentDistribution','NVarMea'});
+irregular={LS,NB;NB,S;P,LS;count,NB;NB,M};
+for j=1:size(irregular,1)
+    T=CDM_compare(irregular{j,1},irregular{j,2},0);
+    assert(isnan(T.pValue) && isnan(T.df) && startsWith(T.type,'none'),'Pair %d got a test: %s, p %g.',j,T.type,T.pValue);
+end
+T=CDM_compare(P,NB,0); assert(T.df==1 && contains(T.type,'boundary-corrected') && isfinite(T.pValue));
+T=CDM_compare(LS0,LS,0); assert(T.df==1 && isfinite(T.pValue) && startsWith(T.type,'LR'));
+detail='log-series, latent law, count-only and other indicators without p-value; Poisson-NB2 and the count link tested';
 end
 
 function [I,O]=example

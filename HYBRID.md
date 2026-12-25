@@ -228,7 +228,9 @@ boundary model with the usual `-1/beta_cost` calculation.
 
 The restricted-versus-full latent-link test compares two log-series fits
 with identical indicators and respondents. An ordinary chi-squared test
-for NB2 versus its boundary is not valid; report that comparison descriptively.
+for NB2 versus its boundary is not valid; report that comparison descriptively
+(`CDM_compare` returns the statistic without a p-value for such a pair, for two
+latent-distribution assumptions and for a joint against a count-only model).
 The tests check normalization, analytic gradients, convergence of NB2 to
 this limit, and selected predictions against independent calculations.
 

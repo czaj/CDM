@@ -239,7 +239,7 @@ CDM_compare(Results.POISS,Results.NB);   % likelihood ratio, boundary-corrected
 CDM_compare(Results.POISS,Results.ZIP);  % Voung, non-nested
 ```
 
-Poisson is Negative Binomial with α = 0, which sits on the boundary of the parameter space, so the likelihood ratio statistic follows an equal mixture of a point mass at zero and χ²(1) — using plain χ²(1) makes the test about twice as conservative as it should be. Zero inflation is not identified under its own null, so `CDM_compare` falls back to the Voung test there.
+Poisson is Negative Binomial with α = 0, which sits on the boundary of the parameter space, so the likelihood ratio statistic follows an equal mixture of a point mass at zero and χ²(1) — using plain χ²(1) makes the test about twice as conservative as it should be. If the Negative Binomial model also has q regressors in the mean that the Poisson model lacks, the mixture is that of χ²(q) and χ²(q+1), and a rejection is not evidence of overdispersion alone. Against NB-P, or a model with covariates of overdispersion, the statistic is reported without a p-value: under Poisson those parameters are not identified. Zero inflation is not identified under its own null, so `CDM_compare` falls back to the Voung test there. Hybrid models of different kinds (log-series, latent factors defined among visitors, other indicators, a count-only model) are compared without a p-value, see [HYBRID.md](HYBRID.md).
 
 ## Before it estimates anything
 
