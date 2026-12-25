@@ -82,7 +82,7 @@ Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Four things make a batch run predictable:
 
 - set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and the second one is saved as `POISS_results_demo(1).xlsx`; `Results.OutputFile` has the name);
-- clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): a run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless starting values are supplied (`Results.<model>.b0`);
+- a model starts from its own default values, whatever was estimated before it in the session. Starting values come from `Results.<model>.b0` or, without it, from the global `B_backup`, if you put values into it (see [Starting values](#starting-values));
 - with `EstimOpt.Display = 0` no table is printed and no workbook is written — the returned structure is the only result. `DataCleanCDM` still opens the text log and says where it is, unless `EstimOpt.SaveTxtOutput = 0`, and reports removed observations and rescaled weights;
 - bring the explanatory variables to a similar order of magnitude. With a travel cost in the hundreds of units (a coefficient of the order 0.01 or less) the optimizer can stop early, above all in a Poisson model; divide it by 10 or 100, or set `EstimOpt.StepTolerance = 1e-12`. `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`) or when the model fits worse than the constants-only model (`CDM_hurdle` raises it for either of its two parts), and `Results.exitf` is worth a look whenever it is not 1.
 
@@ -137,8 +137,24 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | `RobustStd` | 1 for sandwich (robust) standard errors, clustered by respondent. With weights this is the covariance matrix for sampling weights: the scores in the middle are multiplied by the weights. The information matrices of `HessEstFix`, BHHH included, have the weights once |
 | `RealMin` | kept for older scripts, no effect on the results any more: it put a floor under the probability of the censored cell, which is now computed in logs where it would underflow |
 | `BActive` | vector of ones; 0 holds that parameter at its starting value (supply starting values as `Results.<model>.b0`, e.g. `Results.NB.b0`) |
+| `UseBackup` | 1 to start from the parameters that an earlier or interrupted estimation left in the global `B_backup`, 0 never to do so, see [Starting values](#starting-values) |
 | `ConstVarActive` | 1 to impose the `BActive` restrictions through constrained optimization (`fmincon`) instead |
 | `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` | passed on to the optimizer; `eps` sets all three |
+
+## Starting values
+
+In this order:
+
+1. `Results.<model>.b0` (e.g. `Results.NB.b0`), one value per parameter: the count equation, the overdispersion equation, the power of NB-P, the inflation equation.
+2. The global variable `B_backup`, when the number of its elements is right:
+   - values that you put there (`global B_backup; B_backup = [1.8;-0.05;0.3];` or `B_backup = Results.POISS.bhat;`);
+   - the parameters of the first run, when the same model is estimated again with the same data and options and its results are in `Results`: the second run goes on from the first, for example with another algorithm;
+   - other parameters that an estimation left there only with `EstimOpt.UseBackup = 1`. A run with `Display = 1` keeps those of every iteration in `B_backup`, so that an interrupted estimation is not lost. Without the option one line of the output says that they would fit; the start of a model does not depend on what was estimated before it. A script that catches an error and tries again with the last `B_backup` needs `EstimOpt.UseBackup = 1`.
+
+   With `EstimOpt.UseBackup = 0` only values of your own are used.
+3. A linear regression of ln(Y + 0.5) on `Xa`, zeros for the other equations and 2 for the power of NB-P.
+
+This needs Tools of 25 December 2026 or later. With an older version everything that is in `B_backup` is used when it fits: clear it before every model (`B_backup = [];`).
 
 ## Results
 
@@ -164,7 +180,7 @@ Note that the intercept of the overdispersion equation is reported without signi
 
 ## Output files
 
-`CDM` saves its table as `<TAG>_results_<ProjectName>.xlsx` (`<TAG>_results.xlsx` without `EstimOpt.ProjectName`) in `EstimOpt.OutputDir`; `EstimOpt.OutputFilePrefix` replaces the whole name. `<TAG>` is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`; truncated and censored models use the tag of the plain model. The workbook has the sheets `Results`, `Script`, `Log`, `Word 2dp` and `Word 4dp`. An existing file is kept and the new one gets `(1)`, `(2)`, ... added to its name; `EstimOpt.xlsOverwrite = 1` replaces it. `DataCleanCDM` starts the text log, `<script>_<yyyyMMdd_HHmmss>.txt`, in the same folder.
+`CDM` saves its table as `<TAG>_results_<ProjectName>.xlsx` (`<TAG>_results.xlsx` without `EstimOpt.ProjectName`) in `EstimOpt.OutputDir`; `EstimOpt.OutputFilePrefix` replaces the whole name. `<TAG>` is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`; truncated and censored models use the tag of the plain model. The workbook has the sheets `Results`, `Script`, `Log`, `Word 2dp` and `Word 4dp`. An existing file is kept and the new one gets `(1)`, `(2)`, ... added to its name; `EstimOpt.xlsOverwrite = 1` replaces it. Only a run that goes on from the previous run of the same model with other settings of the optimizer (see [Starting values](#starting-values)) replaces the file of that run. `DataCleanCDM` starts the text log, `<script>_<yyyyMMdd_HHmmss>.txt`, in the same folder.
 
 The last lines printed by an estimation are
 

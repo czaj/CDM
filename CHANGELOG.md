@@ -83,14 +83,15 @@ Values that you set yourself are kept.
 
 | What | Now | Before | The old behaviour |
 |---|---|---|---|
-| **Results files**, `EstimOpt.xlsOverwrite` (`CDM`, `CDM_hurdle`, `CDM_hybrid`, `CDM_hybrid_output`) | 0: an existing file is kept, the new one is saved as `<name>(1).xlsx`, `<name>(2).xlsx`, ... The line "Results saved to:" and `Results.OutputFile` have the name | 1: a truncated or censored model replaced the workbook of the plain model of the same project, and a repeated run the earlier results, without a word | `EstimOpt.xlsOverwrite = 1`; `CDM_demo` does so for its own files |
+| **Starting values from the global `B_backup`** | Values that you put into it are used, as before. The parameters that an estimation left there are used only when the same model is estimated again with the same data and options and its results in `Results`; otherwise one line says that they would fit. Needs Tools of 25 December 2026 or later | every later model with as many parameters started from them, whatever its data: a result could depend on what had been estimated before it in the session | `EstimOpt.UseBackup = 1`. Scripts that go on after an interrupted estimation, or that catch an error and try again with the last `B_backup`, need it. `UseBackup = 0`: only values of your own |
+| **Results files**, `EstimOpt.xlsOverwrite` (`CDM`, `CDM_hurdle`, `CDM_hybrid`, `CDM_hybrid_output`) | 0: an existing file is kept, the new one is saved as `<name>(1).xlsx`, `<name>(2).xlsx`, ... The line "Results saved to:" and `Results.OutputFile` have the name. Only a run that goes on from the previous run of the same model with other settings of the optimizer replaces the file of that run | 1: a truncated or censored model replaced the workbook of the plain model of the same project, and a repeated run the earlier results, without a word | `EstimOpt.xlsOverwrite = 1`; `CDM_demo` does so for its own files |
 | **Standard errors**, `EstimOpt.HessEstFix` | 5: the observed Hessian, calculated at the estimates from the analytical gradient (3, from the log-likelihood, with `NumGrad = 1`). The participation equation of a hurdle model likewise | 0: the Hessian retained from the optimization. With the default algorithm the numbers are the same to about five digits (at most 4e-6 apart in 90 models), but with `trust-region` and a user-supplied Hessian they were BHHH standard errors, and with L-BFGS `CDM` stopped | `EstimOpt.HessEstFix = 0` |
 
 ### E. Documentation and tests
 
 - README: batch runs, output files, all options, required toolboxes; the options and results of `CDM_post`; the citation link of Englin and Shonkwiler (1995). HYBRID.md: how to check the quadrature and release the standard errors of a table. AGENTS.md: rules and a complete example for AI coding agents.
 - `CDM_demo` saves one workbook per model.
-- Tests: 237 checks (128 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
+- Tests: 245 checks (128 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
 
 ## 1.0.0 (12 December 2026)
 

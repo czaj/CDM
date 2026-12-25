@@ -10,7 +10,7 @@ end
 cdm_test_paths;
 cleanupOutput = onCleanup(@() cdm_test_outdir('remove')); %#ok<NASGU> the tests write to a temporary folder
 
-global B_backup %#ok<GVMIS>
+global B_backup B_backup_auto %#ok<GVMIS>
 
 nFail = 0;
 nPass = 0;
@@ -598,6 +598,29 @@ catch ME
 end
 report('hurdle result says where its workbook is',ok,detail);
 
+%% A second run of the same hurdle model
+% With the results of the first run in Results the trips part goes on from them, as a model of
+% CDM does; another hurdle model starts from its own values.
+ok = true; detail = 'not checked: Tools before 2026-12-25';
+if exist('startFromBackup','file') == 2
+    try
+        B_backup = [];
+        IN = struct('Xa',Xa,'Y',Yh);
+        EO = struct('NP',n,'NCT',1,'Display',0,'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+        [IN,Res,EO,OO] = cdm_test_clean(IN,EO); OO.Display = 'off'; OO.OutputFcn = @outputf;
+        [~,R1] = evalc('CDM_hurdle(IN,Res,EO,OO)');
+        Res.mine = R1; [~,R2] = evalc('CDM_hurdle(IN,Res,EO,OO)');
+        INo = IN; INo.Y = flipud(IN.Y); [~,R3] = evalc('CDM_hurdle(INo,Res,EO,OO)'); % other data
+        pos = INo.Y > 0; own = INo.Xa(pos,:)\log(INo.Y(pos)+0.5);
+        ok = max(abs(R2.Count.b0_old-R1.Count.bhat)) < 1e-12 && abs(R2.LL-R1.LL) < 1e-6 && max(abs(R3.Count.b0_old-own)) < 1e-9;
+        detail = sprintf('the same model goes on %d, other data start anew %d',max(abs(R2.Count.b0_old-R1.Count.bhat)) < 1e-12,max(abs(R3.Count.b0_old-own)) < 1e-9);
+    catch ME
+        ok = false; detail = ME.message;
+    end
+    B_backup = [];
+end
+report('hurdle: a second run goes on from the first',ok,detail);
+
 %% The session after an error in the constants-only model
 % The global B_backup and three warnings are set aside for that model; an error in it
 % must not leave them so
@@ -608,14 +631,14 @@ try
     EO = struct('NP',n,'NCT',1,'Display',0,'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
     [INok,Res,EOok,OO] = cdm_test_clean(IN,EO);
     warnBefore = warning; stopped = [false,false];
-    B_backup = [7;7;7];
+    B_backup = [7;7;7]; autoKept = B_backup_auto; B_backup_auto = [7;7;6];
     IN.Y(2) = 1.5; % not a count
     try, cdm_test_clean(IN,EO); catch, stopped(1) = true; end
-    kept1 = isequal(B_backup,[7;7;7]) && isequal(warning,warnBefore);
+    kept1 = isequal(B_backup,[7;7;7]) && isequal(B_backup_auto,[7;7;6]) && isequal(warning,warnBefore);
     INok.Y(2) = 1.5;
     try, CDM_hurdle(INok,Res,EOok,OO); catch, stopped(2) = true; end
-    kept2 = isequal(B_backup,[7;7;7]) && isequal(warning,warnBefore);
-    warning(warnBefore); B_backup = [];
+    kept2 = isequal(B_backup,[7;7;7]) && isequal(B_backup_auto,[7;7;6]) && isequal(warning,warnBefore);
+    warning(warnBefore); B_backup = []; B_backup_auto = autoKept;
     ok = all(stopped) && kept1 && kept2;
     detail = sprintf('B_backup and warnings unchanged: DataCleanCDM %d, CDM_hurdle %d',kept1,kept2);
 catch ME

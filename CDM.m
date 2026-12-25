@@ -30,8 +30,9 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %   Display - 1; shows output, set to 0 to hide it
 %   ProjectName - name of the project/model, appended to the saved .xlsx file
 %   xlsOverwrite - 0; an existing .xlsx file is kept and the new one is saved as <name>(1).xlsx,
-%     <name>(2).xlsx, ...; set to 1 to replace it. The last line of the output and
-%     Results.OutputFile give the file that was written
+%     <name>(2).xlsx, ...; set to 1 to replace it. (A run that goes on from the previous run
+%     of the same model, see UseBackup, replaces the file of that run.) The last line of the
+%     output and Results.OutputFile give the file that was written
 %   NCT - number of observations per respondent (1 for a cross-section)
 %   NP - number of respondents
 %
@@ -61,6 +62,11 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %   BActive = vector of 1s; set an element to 0 to constrain that parameter to
 %     its initial value, supplied in Results_old.<model>.b0 (e.g. Results_old.NB.b0,
 %     one value per parameter)
+%   UseBackup - the global B_backup as starting values, when Results_old.<model>.b0 is not
+%     given: values that you put into it are used whenever their number is right; the
+%     parameters that an estimation has left in it (the last ones, also of an interrupted
+%     estimation) only with UseBackup = 1, or when the same model is estimated again with the
+%     same data and its results in Results_old. UseBackup = 0: never the latter
 %   ConstVarActive = 0; set to 1 to use constrained optimization
 %
 % Modelling options from DataCleanCDM:
@@ -413,11 +419,18 @@ end
 %% starting values 
 
 % Starting values supplied for this model come first, as in the DCE models; the global
-% backup - the last iterate of an optimization that printed its progress - is the second
-% choice. It used to be the first, so that a leftover from an earlier model replaced the
-% values the user had asked for.
+% B_backup is the second choice. It used to be the first, so that a leftover from an earlier
+% model replaced the values the user had asked for. startFromBackup tells what the user put
+% into it from what an estimation left there (its last iterate), which is used on request.
 NParams = EstimOpt.NVarA + EstimOpt.NVarNB + EstimOpt.NVarNBP + EstimOpt.NVarZinf;
 b0FromBackup = false;
+if exist('startFromBackup','file') == 2 % also when starting values are supplied: it keeps track of the runs
+    [bBackup,EstimOpt.ContinuedFile] = startFromBackup(EstimOpt,NParams,ModelTag,Results_old,INPUT);
+elseif isvector(B_backup) && numel(B_backup) == NParams % Tools before 2026-12-25: there is only one kind
+    bBackup = B_backup(:);
+else
+    bBackup = [];
+end
 if isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % starting values provided
     b0source = ModelTag;
     Results_old.(b0source).b0_old = Results_old.(b0source).b0;
@@ -438,10 +451,10 @@ if isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % start
     end
 end
 
-if ~exist('b0','var') && exist('B_backup','var') && ~isempty(B_backup) && size(B_backup,1) == NParams
-    b0 = B_backup(:);
+if ~exist('b0','var') && ~isempty(bBackup)
+    b0 = bBackup;
     b0FromBackup = true;
-    if EstimOpt.Display == 1
+    if EstimOpt.Display == 1 && exist('startFromBackup','file') ~= 2 % otherwise printed there
         disp('Using the starting values from Backup')
     end
 end

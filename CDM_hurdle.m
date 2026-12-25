@@ -51,7 +51,7 @@ function Results = CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)
 if nargin < 4
     error('Too few input arguments for CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)')
 end
-global B_backup %#ok<GVMIS>
+global B_backup B_backup_auto %#ok<GVMIS>
 if ~isfield(EstimOpt,'Display')
     EstimOpt.Display = 1;
 end
@@ -210,17 +210,30 @@ if isstruct(Results_old) && isfield(Results_old,'CDM0')
     warning('off','hessianDiagnostics:InformationMatrixEquality');
     warning('off','hessianInverse:IllConditioned');
     warning('off','hessianInverse:InvalidInference');
-    backupKept = B_backup; % a backup left by another model is not meant for the null model
+    backupKept = {B_backup,B_backup_auto}; % they are not meant for the null model, see DataCleanCDM
     B_backup = [];
+    B_backup_auto = 'aside';
     try
         Results_old2.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
     catch ME % leave the session as it was
-        B_backup = backupKept;
+        B_backup = backupKept{1};
+        B_backup_auto = backupKept{2};
         warning(warnState);
         rethrow(ME)
     end
-    B_backup = backupKept;
+    B_backup = backupKept{1};
+    B_backup_auto = backupKept{2};
     warning(warnState);
+end
+
+% The trips parts of earlier hurdle models among the results: a second run of the same model
+% goes on from the first one, as a second run of CDM does (see startFromBackup of Tools)
+if isstruct(Results_old)
+    for f = fieldnames(Results_old)'
+        if isstruct(Results_old.(f{1})) && isfield(Results_old.(f{1}),'Count')
+            Results_old2.(['Trips',num2str(numel(fieldnames(Results_old2)))]) = Results_old.(f{1}).Count;
+        end
+    end
 end
 
 % The trips part is estimated through CDM, which would save its table under the name of

@@ -1341,6 +1341,49 @@ end
 report('A43','an existing results file is kept',ok,false,detail);
 
 
+%% A44 - what an earlier estimation left in the global B_backup
+% Every later model with as many parameters used to start there, whatever its data. It is used
+% when the same model is estimated again, and on request (EstimOpt.UseBackup = 1); values that
+% the user put into B_backup are used as before (A16).
+ok = true; detail = 'not checked: Tools before 2026-12-25 cannot tell them from the values of the user';
+if exist('startFromBackup','file') == 2
+    try
+        IN0 = struct('Xa',Xa,'Y',poissrnd(Lam),'MissingInd',zeros(n,1)); INy = IN0; INy.Y = poissrnd(exp(Xa*[0.5;0.4])); INx = IN0; INx.Xa(:,2) = randn(n,1);
+        [IN,Res,EO,OO] = cdm_test_clean(IN0,struct('NP',n,'NCT',1,'Display',0)); INy = cdm_test_clean(INy,EO); INx = cdm_test_clean(INx,EO);
+        OO.OutputFcn = @outputf; OOt = OO; OOt.Algorithm = 'trust-region'; OOt.Hessian = 'user-supplied'; OOi = OO; OOi.OutputFcn = {@outputf,@interruptAt3};
+        cens = setfield(EO,'Censored',6); never = setfield(EO,'UseBackup',0); ask = setfield(EO,'UseBackup',1); %#ok<SFLD>
+        cases = {IN,1,EO,1,'the same model again';INy,1,EO,0,'other counts';INx,1,EO,0,'another variable';IN,1,cens,0,'another option';IN,1,never,0,'UseBackup = 0'; ...
+            IN,0,EO,0,'first results not passed on';INy,0,ask,1,'UseBackup = 1';INy,2,EO,1,'B_backup = Results.POISS.bhat';IN,3,EO,0,'interrupted';IN,3,ask,1,'interrupted, UseBackup = 1'};
+        good = false(size(cases,1),1);
+        for q = 1:size(cases,1) % the first run with the trust-region algorithm, the second one with the default
+            B_backup = []; Res44 = Res;
+            if cases{q,2} == 3
+                try, evalc('CDM(IN,Res,EO,OOi)'); catch ME, if ~strcmp(ME.message,'interrupted'), rethrow(ME), end, end
+                left = B_backup;
+            else
+                [~,R1] = evalc('CDM(IN,Res,EO,OOt)'); left = R1.bhat;
+                if cases{q,2} == 1, Res44.POISS = R1; elseif cases{q,2} == 2, B_backup = R1.bhat; end
+            end
+            [~,R] = evalc('CDM(cases{q,1},Res44,cases{q,3},OO)');
+            own = R.INPUT.Xa\log(R.INPUT.Y+0.5); if cases{q,4}, own = left; end
+            good(q) = max(abs(R.b0_old-own)) < 1e-12 && max(abs(left-IN.Xa\log(IN.Y+0.5))) > 1e-3;
+        end
+        % the lines that say so
+        EO.Display = 1; EO.OutputDir = cdm_test_outdir; B_backup = [];
+        EO.ProjectName = 'backup'; [~,R1] = evalc('CDM(IN,Res,EO,OO)'); txtOther = evalc('CDM(INy,Res,EO,OO);');
+        Res.POISS = evalc2(@() CDM(IN,Res,EO,OO)); [txtAgain,R2] = evalc('CDM(IN,Res,EO,OO)');
+        said = [contains(txtOther,'EstimOpt.UseBackup = 1'),contains(txtAgain,'continues from the previous run')];
+        % the second run replaces the workbook of the first one, not that of another estimation with the same name
+        own = strcmp(R2.OutputFile,Res.POISS.OutputFile) && ~strcmp(R2.OutputFile,R1.OutputFile);
+        B_backup = []; ok = all(good) && all(said) && own;
+        detail = sprintf('%d of %d situations as described, lines printed %d %d, own workbook replaced %d; wrong: %s',sum(good),numel(good),said,own,strjoin(cases(~good,5)',', '));
+    catch ME
+        ok = false; detail = ME.message; B_backup = [];
+    end
+end
+report('A44','B_backup of an earlier estimation only on request',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
@@ -1354,6 +1397,20 @@ function OptimOpt = quietOptim(OptimOpt)
 OptimOpt.Display = 'off';
 OptimOpt.OutputFcn = [];
 OptimOpt.Diagnostics = 'off';
+end
+
+
+function stop = interruptAt3(~,state,~)
+% stands for ctrl-c or an error in the middle of an estimation
+stop = false;
+if state.iteration == 3
+    error('interrupted')
+end
+end
+
+
+function R = evalc2(fun) %#ok<INUSD> used in evalc
+[~,R] = evalc('fun()');
 end
 
 

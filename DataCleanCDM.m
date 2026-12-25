@@ -237,15 +237,19 @@ restoreWarn = onCleanup(@() warning(warnState)); %#ok<NASGU>
 warning('off','hessianDiagnostics:InformationMatrixEquality');
 warning('off','hessianInverse:IllConditioned');
 warning('off','hessianInverse:InvalidInference');
-% ... and it starts from its own starting values: a backup left in the global B_backup by
-% another model is not meant for it (it writes none itself)
-global B_backup %#ok<GVMIS>
-backupKept = B_backup;
+% ... and it starts from its own starting values: what the user or another model has put into
+% the global B_backup is not meant for it (it writes nothing itself). From 'aside' in the second
+% global startFromBackup of Tools knows that it is not the previous run of the user's model.
+global B_backup B_backup_auto %#ok<GVMIS>
+backupKept = {B_backup,B_backup_auto};
 B_backup = [];
+B_backup_auto = 'aside';
 try
     Results.CDM0 = CDM(INPUT_0,[],EstimOpt_0,OptimOpt_0);
 catch ME
-    B_backup = backupKept;
+    B_backup = backupKept{1};
+    B_backup_auto = backupKept{2};
     rethrow(ME)
 end
-B_backup = backupKept;
+B_backup = backupKept{1};
+B_backup_auto = backupKept{2};

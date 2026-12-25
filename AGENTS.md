@@ -15,8 +15,6 @@ addpath(genpath('<path>/Tools'))
 ## Minimal example, safe for `matlab -batch`
 
 ```matlab
-global B_backup; B_backup = [];          % see "Rules" below
-
 rng(1,'twister');                         % simulated data - replace with your own
 n = 2000;
 tc = 5 + 45*rand(n,1); income = randn(n,1);
@@ -50,7 +48,7 @@ After you estimate a model for the user, always tell the user where the results 
 
 - Always call `DataCleanCDM` first and pass its four outputs on. `EstimOpt.NP` (respondents) and `EstimOpt.NCT` (observations per respondent, 1 for a cross-section) are required, and `INPUT.Y` must have `NP*NCT` rows.
 - `DataCleanCDM` returns a fresh `Results` holding the constants-only model `CDM0`. To keep several models, copy it into your own structure: `[INPUT,Res0,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt); Results.CDM0 = Res0.CDM0;`. Call `DataCleanCDM` again whenever the model family or the sample changes, so that the pseudo-R2 refers to the right constants-only model.
-- Clear the global `B_backup` before every model (`global B_backup; B_backup = [];`). A run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless you supply starting values.
+- What an earlier estimation left in the global `B_backup` is not used as starting values unless you ask for it with `EstimOpt.UseBackup = 1`, or estimate the same model again with its first results in `Results` (README.md, "Starting values"). To go on after an interrupted run, or in a `catch` block that tries again, set `EstimOpt.UseBackup = 1`. Values that you put into `B_backup` yourself are used when their number is right, so leave it alone otherwise.
 - Constants: put your own into `Xa`; do not put one into `Xnb`, `Xzinf` or `Xh` (it is added, and a supplied one is dropped).
 - Bring the explanatory variables to a similar order of magnitude: a travel cost in the hundreds of units (a coefficient of the order 0.01 or less) is enough for the optimizer to stop early, above all in a Poisson model. Divide it by 10 or 100, or set `EstimOpt.StepTolerance = 1e-12`. After every estimation check that `Results.exitf` is 1 (2 and 5 need a look at the log; a hurdle result has two flags, participation and trips) and that no warning `CDM:NotConverged` was raised (it also covers a model that fits worse than its constants-only model); `Results.diagnostics.MaxNewtonStepSE` should be far below 0.1.
 - One `INPUT` reused for several models: `INPUT.Xzinf` is ignored when `Zinf = 0`, but `INPUT.Xnb` switches the model to Negative Binomial even when `NB = 0`. Remove `Xnb` from `INPUT` before a Poisson model.

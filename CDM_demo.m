@@ -14,7 +14,6 @@
 
 clear
 clc
-global B_backup
 
 rng(10000001)
 
@@ -43,7 +42,6 @@ fprintf('True beta: %s, implied CS per trip: %.2f\n',mat2str(beta',3),-1/beta(2)
 
 %% Poisson
 
-B_backup = [];
 INPUT.Y = poissrnd(Lam);
 EstimOpt.NB = 0;
 EstimOpt.Zinf = 0;
@@ -58,7 +56,6 @@ Results.POISS = CDM(INPUT,Results,EstimOpt,OptimOpt);
 %% Negative Binomial
 % theta = exp(-gamma), so a true theta of 2 means gamma = -log(2) = -0.693.
 
-B_backup = [];
 theta = 2;
 INPUT.Y = nbinrnd(theta,theta./(theta+Lam));
 EstimOpt.NB = 1;
@@ -72,7 +69,6 @@ Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 % Overdispersion is allowed to depend on income. A constant is prepended to Xnb
 % automatically, so NamesNB only lists the covariates.
 
-B_backup = [];
 theta_i = exp(-(0.2 + 0.5*INPUT.Xa(:,3)));
 INPUT.Y = nbinrnd(theta_i,theta_i./(theta_i+Lam));
 INPUT.Xnb = INPUT.Xa(:,3);
@@ -94,7 +90,6 @@ EstimOpt.ProjectName = 'demo';
 % proportional. Which one fits better is an empirical question - CDM_compare
 % cannot rank them (they are not nested), so compare AIC or BIC.
 
-B_backup = [];
 alpha = 0.8;
 theta_nb1 = Lam/alpha; % NB1: theta = lambda/alpha
 INPUT.Y = nbinrnd(theta_nb1,theta_nb1./(theta_nb1+Lam));
@@ -113,7 +108,6 @@ EstimOpt.NB = 0;
 % NB-P estimates the power instead of fixing it, and nests NB1 (P = 1) and
 % NB2 (P = 2). Watch the standard error on P - it is not always well identified.
 
-B_backup = [];
 Ptrue = 1.5;
 theta_nbp = Lam.^(2-Ptrue)/alpha; % NB-P: theta = lambda^(2-P)/alpha
 INPUT.Y = nbinrnd(theta_nbp,theta_nbp./(theta_nbp+Lam));
@@ -133,7 +127,6 @@ EstimOpt.NB = 0;
 % Only visitors are observed, so the sample contains no zeros. The draws are
 % resampled until positive, which is exactly the truncated distribution.
 
-B_backup = [];
 Y = poissrnd(Lam);
 while any(Y == 0)
     Y(Y == 0) = poissrnd(Lam(Y == 0));
@@ -152,7 +145,6 @@ Results.ZTP = CDM(INPUT,Results,EstimOpt,OptimOpt);
 % On-site sampling where the chance of being intercepted is proportional to the
 % number of trips. Under this scheme Y-1 is Poisson distributed.
 
-B_backup = [];
 INPUT.Y = poissrnd(Lam) + 1;
 EstimOpt.Truncated = 2;
 EstimOpt.ProjectName = 'demo_stratified';
@@ -168,7 +160,6 @@ EstimOpt.Truncated = 0;
 % Counts are only recorded up to a cut-off (e.g. "10 or more trips"). CDM will
 % censor the data for you and warn if it had to.
 
-B_backup = [];
 INPUT.Y = poissrnd(Lam);
 EstimOpt.Censored = 10;
 EstimOpt.ProjectName = 'demo_censored';
@@ -185,7 +176,6 @@ EstimOpt.ProjectName = 'demo';
 % A share of the sample never participates, regardless of travel cost. (1-q) is the
 % probability of being a potential visitor.
 
-B_backup = [];
 % Xzinf holds the covariates only - CDM adds the constant, just as it does for Xnb
 INPUT.Xzinf = unifrnd(-1,1,n,1);
 INPUT.Xzinf_saved = INPUT.Xzinf; % kept for the model comparison section below
@@ -204,7 +194,6 @@ Results.ZIP = CDM(INPUT,Results,EstimOpt,OptimOpt);
 
 %% Zero-inflated Negative Binomial
 
-B_backup = [];
 theta = 2;
 INPUT.Y = nbinrnd(theta,theta./(theta+Lam)).*binornd(1,1-q);
 EstimOpt.NB = 1;
@@ -221,7 +210,6 @@ EstimOpt.Zinf = 0;
 % Weights are supplied per respondent (or per observation) and are rescaled to
 % unit mean. The footer of the output reports weighted maximum likelihood.
 
-B_backup = [];
 INPUT.Y = poissrnd(Lam);
 INPUT.W = unifrnd(0.5,1.5,n,1);
 EstimOpt.NB = 0;
@@ -238,7 +226,6 @@ INPUT = rmfield(INPUT,'W');
 % Two decisions: whether to go at all, and how often. The parts are estimated
 % separately because the likelihood separates.
 
-B_backup = [];
 delta_h = [0.6;-0.02;0.5];
 part = binornd(1,1./(1+exp(-INPUT.Xa*delta_h)));
 Ytr = poissrnd(Lam);
@@ -284,7 +271,6 @@ Results.POISS = CDM_post(Results.POISS);
 % fits the competing models to a single dataset - here one with genuine
 % overdispersion and an excess of zeros.
 
-B_backup = [];
 thc = 1.5;
 qc = 1./(1+exp(-[ones(n,1),INPUT.Xzinf_saved]*[0.3;-0.8]));
 Yc = nbinrnd(thc,thc./(thc+Lam)).*binornd(1,1-qc);
@@ -297,13 +283,11 @@ EstimOptC.NB = 0; EstimOptC.Zinf = 0;
 Cmp.CDM0 = Res0.CDM0;
 Cmp.POISS = CDM(INc,Cmp,EstimOptC,OptimOptC);
 
-B_backup = [];
 EstimOptC.NB = 1;
 [INc,Res0,EstimOptC,OptimOptC] = DataCleanCDM(INPUTc,EstimOptC);
 Cmp.CDM0 = Res0.CDM0;
 Cmp.NB = CDM(INc,Cmp,EstimOptC,OptimOptC);
 
-B_backup = [];
 INPUTc.Xzinf = INPUT.Xzinf_saved;
 EstimOptC.NB = 0; EstimOptC.Zinf = 1; EstimOptC.NamesZinf = {'Zvar'};
 [INc,Res0,EstimOptC,OptimOptC] = DataCleanCDM(INPUTc,EstimOptC);
