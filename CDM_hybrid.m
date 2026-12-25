@@ -58,7 +58,8 @@ function Results = CDM_hybrid(INPUT,varargin)
 %       resolves inputs/layout and evaluates Start without optimization.
 %   SaveXLS and SaveTxtOutput default to Display~=0, using the companion Tools
 %       output routines. ProjectName, OutputDir, SourceScript, OutputLogFile
-%       and OutputFilePrefix control the standard output. Set both save flags
+%       and OutputFilePrefix control the standard output. An existing workbook
+%       is kept unless xlsOverwrite=1. Set both save flags
 %       to 0 for an estimation-only run. EvaluateOnly never exports files.
 %   ComputeHessian=true computes an observed numerical Hessian of the analytic
 %       score. RobustStd=false; if true use observation-score sandwich SEs.

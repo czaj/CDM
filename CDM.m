@@ -29,6 +29,9 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 % General basics:
 %   Display - 1; shows output, set to 0 to hide it
 %   ProjectName - name of the project/model, appended to the saved .xlsx file
+%   xlsOverwrite - 0; an existing .xlsx file is kept and the new one is saved as <name>(1).xlsx,
+%     <name>(2).xlsx, ...; set to 1 to replace it. The last line of the output and
+%     Results.OutputFile give the file that was written
 %   NCT - number of observations per respondent (1 for a cross-section)
 %   NP - number of respondents
 %
@@ -977,6 +980,9 @@ if EstimOpt.Display ~= 0
         else
             EstimOpt.NoSigRows.DetailsNB = 1;
         end
+    end
+    if ~isfield(EstimOpt,'xlsOverwrite') || isempty(EstimOpt.xlsOverwrite)
+        EstimOpt.xlsOverwrite = 0; % the results of another model may be there: truncated and censored variants of a family have one file name
     end
     if nargout('genOutput') >= 3 % Tools of 2026-12-24 or later: also the paths of the results file and the log
         [Results.R_out,Results.OutputFile,Results.OutputLog] = genOutput(EstimOpt,Results,Head,Tail,Names,Template1,Template2,Heads,ST);

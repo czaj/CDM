@@ -24,7 +24,8 @@ keep = Y > 0;
 INPUT = struct('Y',Y(keep),'Xa',[ones(sum(keep),1),cost(keep),age(keep)], ...
     'Xstr',age(keep),'Xmea',I(keep,:));
 EstimOpt = struct('NB',1,'Truncated',1,'MeaMatrix',ones(3,1), ...
-    'NamesA',{{'Constant';'Travel cost';'Age'}},'Display',1);
+    'NamesA',{{'Constant';'Travel cost';'Age'}},'Display',1, ...
+    'xlsOverwrite',1); % the demo replaces the workbook of its last run; by default it is kept
 [INPUT,Results,EstimOpt,OptimOpt] = DataCleanCDM_hybrid(INPUT,EstimOpt);
 Results = CDM_hybrid(INPUT,Results,EstimOpt,OptimOpt);
 fprintf('Artificial data: true cost coefficient -0.8, fitted %.4f.\n',Results.bhat(2));

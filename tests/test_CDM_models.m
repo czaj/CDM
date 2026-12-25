@@ -589,8 +589,10 @@ try
     [txt,Rfile] = evalc('CDM_hurdle(IN,Res,EO,OO)');
     txt = strtrim(strsplit(txt,newline));
     k = find(startsWith(txt,'k (parameters):'),1,'last'); % the end of the hurdle table
-    ok = exist(Rfile.OutputFile,'file') == 2 && any(strcmp(txt(k:end),['Results saved to: ' Rfile.OutputFile]));
-    detail = Rfile.OutputFile;
+    [~,Rfile2] = evalc('CDM_hurdle(IN,Res,EO,OO)'); % the same name once more: the first workbook is kept
+    ok = exist(Rfile.OutputFile,'file') == 2 && any(strcmp(txt(k:end),['Results saved to: ' Rfile.OutputFile])) && ...
+        strcmp(Rfile2.OutputFile,strrep(Rfile.OutputFile,'.xlsx','(1).xlsx')) && exist(Rfile2.OutputFile,'file') == 2;
+    detail = [Rfile.OutputFile,', the next one ',Rfile2.OutputFile(numel(fileparts(Rfile2.OutputFile))+2:end)];
 catch ME
     detail = ME.message;
 end

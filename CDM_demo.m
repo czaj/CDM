@@ -36,6 +36,7 @@ EstimOpt.NCT = 1; % observations per respondent
 EstimOpt.NamesA = {'Cons';'Travel cost';'Income'};
 EstimOpt.TC_par_index = 2; % travel cost is the 2nd parameter of Xa
 EstimOpt.ProjectName = 'demo';
+EstimOpt.xlsOverwrite = 1; % the demo replaces the workbooks of its last run; without this line they are kept and the new ones are called ...(1).xlsx
 
 fprintf('True beta: %s, implied CS per trip: %.2f\n',mat2str(beta',3),-1/beta(2))
 

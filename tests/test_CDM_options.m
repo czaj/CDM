@@ -1316,6 +1316,31 @@ end
 report('A42','robust standard errors with weights',ok,false,detail);
 
 
+%% A43 - an existing results file is kept
+% Truncated and censored models have the file name of the plain model of the family: the second
+% one replaced the workbook of the first without a word.
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'Y',poissrnd(Lam),'MissingInd',zeros(n,1)); keepDir = fullfile(cdm_test_outdir,'keep'); path43 = cell(1,4); said = false(1,4); LLs = zeros(1,4);
+    for q = 1:4 % the model, a censored one twice, the last one with the permission to replace
+        E43 = struct('NP',n,'NCT',1,'Display',1,'ProjectName','keep','OutputDir',keepDir,'Censored',4*(q > 1)); if q == 4, E43.xlsOverwrite = 1; end
+        [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INb,E43)');
+        B_backup = []; [txt,R] = evalc('CDM(IN,Res,EO,quietOptim(OO))');
+        path43{q} = R.OutputFile; txt = strtrim(strsplit(txt,newline)); said(q) = any(strcmp(txt,['Results saved to: ' R.OutputFile]));
+        C = readcell(R.OutputFile,'Sheet','Results'); LLs(q) = C{find(strcmp(C(:,1),'LL at convergence'),1),2}-R.LL;
+        if q == 3, C = readcell(path43{1},'Sheet','Results'); LL1 = C{find(strcmp(C(:,1),'LL at convergence'),1),2}; end
+        if q == 1, LL1ref = R.LL; end
+    end
+    names = cellfun(@(x) x(numel(keepDir)+2:end),path43,'UniformOutput',false);
+    ok = isequal(names,{'POISS_results_keep.xlsx','POISS_results_keep(1).xlsx','POISS_results_keep(2).xlsx','POISS_results_keep.xlsx'}) && ...
+        all(said) && max(abs(LLs)) < 1e-6 && abs(LL1-LL1ref) < 1e-6 && numel(dir(fullfile(keepDir,'*.xlsx'))) == 3;
+    detail = sprintf('%s; path printed %d, log-likelihood of the first model still in its file %d',strjoin(names,', '),all(said),abs(LL1-LL1ref) < 1e-6);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A43','an existing results file is kept',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0

@@ -4,6 +4,8 @@ function Results = CDM_hybrid_output(Results,exportOpt)
 %   Output controls: OutputDir, OutputFilePrefix, ProjectName, SourceScript,
 %   OutputLogFile, Display, xlsOverwrite and OutputNotes (an N-by-2 cell array).
 %   Explicit calls write XLSX even with Display=0. No model is re-estimated.
+%   An existing file is kept, the new one is <name>(1).xlsx, <name>(2).xlsx, ...
+%   (R.OutputFile has the name); xlsOverwrite=1 replaces it.
 %   Public SEs require a valid Hessian and an explicit successful quadrature
 %   check: refit with more nodes, compare (the lines are in HYBRID.md, "Inputs
 %   and a minimal call"), then set two fields of the result,
@@ -35,7 +37,7 @@ if ~isfield(O,'OutputDir') || isempty(O.OutputDir)
         O.OutputDir = fullfile(pwd,'output');
     end
 end
-if ~isfield(O,'xlsOverwrite'), O.xlsOverwrite = 1; end
+if ~isfield(O,'xlsOverwrite') || isempty(O.xlsOverwrite), O.xlsOverwrite = 0; end
 if isfield(O,'OutputNotes') && (~iscell(O.OutputNotes) || size(O.OutputNotes,2)~=2)
     error('CDM_hybrid_output:Options','OutputNotes must be an N-by-2 cell array.');
 end

@@ -83,6 +83,7 @@ Values that you set yourself are kept.
 
 | What | Now | Before | The old behaviour |
 |---|---|---|---|
+| **Results files**, `EstimOpt.xlsOverwrite` (`CDM`, `CDM_hurdle`, `CDM_hybrid`, `CDM_hybrid_output`) | 0: an existing file is kept, the new one is saved as `<name>(1).xlsx`, `<name>(2).xlsx`, ... The line "Results saved to:" and `Results.OutputFile` have the name | 1: a truncated or censored model replaced the workbook of the plain model of the same project, and a repeated run the earlier results, without a word | `EstimOpt.xlsOverwrite = 1`; `CDM_demo` does so for its own files |
 | **Standard errors**, `EstimOpt.HessEstFix` | 5: the observed Hessian, calculated at the estimates from the analytical gradient (3, from the log-likelihood, with `NumGrad = 1`). The participation equation of a hurdle model likewise | 0: the Hessian retained from the optimization. With the default algorithm the numbers are the same to about five digits (at most 4e-6 apart in 90 models), but with `trust-region` and a user-supplied Hessian they were BHHH standard errors, and with L-BFGS `CDM` stopped | `EstimOpt.HessEstFix = 0` |
 
 ### E. Documentation and tests

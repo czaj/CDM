@@ -81,7 +81,7 @@ Results.NB = CDM(INPUT,Results,EstimOpt,OptimOpt);
 
 Everything runs under `matlab -batch`: nothing asks for input and no figure is opened. Four things make a batch run predictable:
 
-- set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and an existing file is overwritten);
+- set `EstimOpt.OutputDir` (and a `ProjectName` per model — truncated and censored variants of one family share a file name, and the second one is saved as `POISS_results_demo(1).xlsx`; `Results.OutputFile` has the name);
 - clear the global `B_backup` before every model (`global B_backup; B_backup = [];`): a run with `Display = 1` keeps the optimizer's last iterate there, and a later model with the same number of parameters starts from it unless starting values are supplied (`Results.<model>.b0`);
 - with `EstimOpt.Display = 0` no table is printed and no workbook is written — the returned structure is the only result. `DataCleanCDM` still opens the text log and says where it is, unless `EstimOpt.SaveTxtOutput = 0`, and reports removed observations and rescaled weights;
 - bring the explanatory variables to a similar order of magnitude. With a travel cost in the hundreds of units (a coefficient of the order 0.01 or less) the optimizer can stop early, above all in a Poisson model; divide it by 10 or 100, or set `EstimOpt.StepTolerance = 1e-12`. `CDM` raises the warning `CDM:NotConverged` when the remaining Newton step exceeds 0.1 standard errors (`Results.diagnostics.MaxNewtonStepSE`) or when the model fits worse than the constants-only model (`CDM_hurdle` raises it for either of its two parts), and `Results.exitf` is worth a look whenever it is not 1.
@@ -122,6 +122,7 @@ Set these in `EstimOpt` before calling `DataCleanCDM`.
 | `ProjectName` | appended to the name of the saved `.xlsx` file |
 | `OutputDir` | folder for the `.xlsx` file and the log; default: `output` next to the calling script |
 | `OutputFilePrefix` | replaces the default file name `<model>_results_<ProjectName>` |
+| `xlsOverwrite` | 0 (default) keeps an existing `.xlsx` file and adds `(1)`, `(2)`, ... to the name of the new one; 1 replaces it |
 | `SaveTxtOutput` | 0 to switch off the text log (diary) of the screen output |
 
 ## Estimation options
@@ -163,7 +164,7 @@ Note that the intercept of the overdispersion equation is reported without signi
 
 ## Output files
 
-`CDM` saves its table as `<TAG>_results_<ProjectName>.xlsx` (`<TAG>_results.xlsx` without `EstimOpt.ProjectName`) in `EstimOpt.OutputDir`; `EstimOpt.OutputFilePrefix` replaces the whole name. `<TAG>` is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`; truncated and censored models use the tag of the plain model. The workbook has the sheets `Results`, `Script`, `Log`, `Word 2dp` and `Word 4dp`. An existing file is replaced; `EstimOpt.xlsOverwrite = 0` keeps it and adds `(1)`, `(2)`, ... to the new name. `DataCleanCDM` starts the text log, `<script>_<yyyyMMdd_HHmmss>.txt`, in the same folder.
+`CDM` saves its table as `<TAG>_results_<ProjectName>.xlsx` (`<TAG>_results.xlsx` without `EstimOpt.ProjectName`) in `EstimOpt.OutputDir`; `EstimOpt.OutputFilePrefix` replaces the whole name. `<TAG>` is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`; truncated and censored models use the tag of the plain model. The workbook has the sheets `Results`, `Script`, `Log`, `Word 2dp` and `Word 4dp`. An existing file is kept and the new one gets `(1)`, `(2)`, ... added to its name; `EstimOpt.xlsOverwrite = 1` replaces it. `DataCleanCDM` starts the text log, `<script>_<yyyyMMdd_HHmmss>.txt`, in the same folder.
 
 The last lines printed by an estimation are
 
@@ -172,7 +173,7 @@ Results saved to: C:\project\output\POISS_results_demo.xlsx
 Screen output saved to: C:\project\output\myscript_20261224_141500.txt
 ```
 
-and the same paths are in `Results.OutputFile` and `Results.OutputLog` (empty if the file could not be written or no log is kept). Both need Tools of 24.12.2026 or later; with an older Tools CDM works without them. `CDM_hurdle` saves the trips part as `HURDLE_<TAG>_results_<ProjectName>.xlsx`; the participation equation is printed only. `CDM_post`, `CDM_compare`, `CDM_checkdesign` and `TravelCost` print and return their results and write no files.
+and the same paths are in `Results.OutputFile` and `Results.OutputLog` (empty if the file could not be written or no log is kept). Both need Tools of 24.12.2026 or later; with an older Tools CDM works without them. The paths are those of the file that was written, `(1)` included. `CDM_hurdle` saves the trips part as `HURDLE_<TAG>_results_<ProjectName>.xlsx`; the participation equation is printed only. `CDM_post`, `CDM_compare`, `CDM_checkdesign` and `TravelCost` print and return their results and write no files.
 
 ## Hurdle models
 

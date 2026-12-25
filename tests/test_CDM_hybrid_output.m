@@ -9,7 +9,7 @@ if ~ispc
     if verbose, fprintf('  SKIP standard XLSX output requires Windows Excel COM.\n'); end
     return
 end
-checks = {@naturalOutput,@inferenceGate,@standardCompatibility};
+checks = {@naturalOutput,@inferenceGate,@keptFile,@standardCompatibility};
 for k=1:numel(checks)
     try
         detail=checks{k}(outputDir); tag='ok';
@@ -74,6 +74,18 @@ screen=evalc('R=CDM_hybrid_output(R,O);');
 assert(~R.OutputInferenceValid,'Explicit inference veto was ignored.');
 assert(contains(screen,'Model diagnostics') && ~contains(screen,'Estimation took'),'Saved-fit output printed a spurious estimation time.');
 detail='unstable quadrature and stored inference veto suppress public SEs/p-values';
+end
+
+function detail=keptFile(outDir)
+% An existing workbook stays where it is unless the user asks to replace it.
+[R,O]=fixture(outDir); O=rmfield(O,'xlsOverwrite'); O.OutputFilePrefix='hybrid_kept';
+R1=CDM_hybrid_output(R,O); first=dir(R1.OutputXLSX);
+R2=CDM_hybrid_output(R,O); still=dir(R1.OutputXLSX);
+assert(strcmp(R1.OutputFile,fullfile(outDir,'hybrid_kept.xlsx')) && strcmp(R2.OutputFile,fullfile(outDir,'hybrid_kept(1).xlsx')) && ...
+    exist(R2.OutputFile,'file')==2 && isequal([first.bytes,first.datenum],[still.bytes,still.datenum]),'An existing workbook was replaced.');
+O.xlsOverwrite=1; R3=CDM_hybrid_output(R,O);
+assert(strcmp(R3.OutputFile,R1.OutputFile) && numel(dir(fullfile(outDir,'hybrid_kept*.xlsx')))==2,'xlsOverwrite=1 did not replace the workbook.');
+detail='second export saved as (1), the first workbook untouched; xlsOverwrite=1 replaces it';
 end
 
 function detail=standardCompatibility(outDir)

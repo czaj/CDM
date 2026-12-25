@@ -99,7 +99,9 @@ refit. `Results.OutputFile` (and `Results.OutputXLSX`, the older name) records
 the actual file, `Results.OutputLog` the text log. Export uses shared
 `Tools/genOutput` and `writeResultsXlsx`; the `Results`, `Word 2dp`, and
 `Word 4dp` sheets retain the existing parameter/significance/SE/p format.
-`Script` and `Log` are included when the corresponding files exist.
+`Script` and `Log` are included when the corresponding files exist. An existing
+workbook of the same name is kept and the new one is saved as `<name>(1).xlsx`;
+`xlsOverwrite = 1`, in `EstimOpt` or `exportOpt`, replaces it.
 
 Natural dispersion, positive anchor loadings and ordered thresholds have
 delta-method SEs using the full covariance matrix. A separate raw block
@@ -176,6 +178,9 @@ disp([Check.LL-Results.LL, max(abs(Check.bhat-Results.bhat)./Check.std)])  % bot
 Results.QuadratureChecked = true; Results.QuadratureStable = true;         % only if they are
 Results = CDM_hybrid_output(Results);   % the tables and the workbook again, with standard errors
 ```
+
+The workbook written before the check stays where it is; `Results.OutputFile` has
+the name of the new one.
 
 If the two numbers are not negligible, raise `EstimOpt.NNodes`, estimate again and
 repeat the check (the grid of all factors has at most `MaxQuadratureNodes` points).

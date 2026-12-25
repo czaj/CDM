@@ -36,7 +36,7 @@ Estimates are in `Results.NB.bhat`, standard errors in `.std`, p-values in `.R(:
 
 ## Where the output goes
 
-- With `EstimOpt.Display = 1` (default) `CDM` prints the table and writes `<OutputDir>/<tag>_results[_<ProjectName>].xlsx`; the tag is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`. Truncated and censored variants share the tag of their family, and an existing file of the same name is overwritten: give every model its own `ProjectName` (or `OutputFilePrefix`), or set `EstimOpt.xlsOverwrite = 0`.
+- With `EstimOpt.Display = 1` (default) `CDM` prints the table and writes `<OutputDir>/<tag>_results[_<ProjectName>].xlsx`; the tag is `POISS`, `NB`, `NB1`, `NBP`, `ZIP`, `ZINB`, `ZINB1` or `ZINBP`. Truncated and censored variants share the tag of their family: give every model its own `ProjectName` (or `OutputFilePrefix`). An existing file of the same name is kept and the new one becomes `<name>(1).xlsx`, so take the path from `Results.OutputFile`. Do not set `EstimOpt.xlsOverwrite = 1`, which replaces the file, without the user's consent.
 - Set `EstimOpt.OutputDir` yourself. The default is an `output` folder next to the calling script, which depends on how the script was started.
 - `DataCleanCDM` also starts a text log of the screen output in `OutputDir` (`EstimOpt.SaveTxtOutput = 0` switches it off).
 - With `EstimOpt.Display = 0` no table is printed and no workbook is written; the returned structure is the only result. `DataCleanCDM` still opens the text log and says where it is (`SaveTxtOutput = 0` stops that), and reports removed observations and rescaled weights.
