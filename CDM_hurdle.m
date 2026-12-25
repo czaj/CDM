@@ -34,7 +34,10 @@ function Results = CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)
 % for this combination.
 % The two parts are in Results.Binary and Results.Count (the latter a complete CDM
 % result, with its diagnostics); Results.exitf holds both exit flags, participation
-% first.
+% first. The warning CDM:NotConverged covers both parts (Results.Binary.MaxNewtonStepSE,
+% Results.Count.diagnostics.MaxNewtonStepSE). The participation equation is estimated on
+% standardized covariates, so the unit of Xh does not matter; EstimOpt.eps and the other
+% tolerances apply to the trips part only.
 %
 % See also CDM, CDM_post, CDM_compare, CDM_EY
 %
@@ -110,14 +113,29 @@ Opt = optimoptions('fminunc','Algorithm','quasi-newton','GradObj','on', ...
 dh0 = zeros(NVarH,1);
 dh0(1) = log(max(mean(d),1e-3)/max(1-mean(d),1e-3)); % start at the observed share
 
-[dhat,nLLh,exitH,~,~,hessH] = fminunc(@(D) binaryLL(D,d,Xh,W,useProbit),dh0,Opt);
+% The stopping rules of fminunc are absolute for parameters below one: with an income in the
+% thousands it stopped several standard errors short of the maximum. The equation is estimated
+% on standardized columns, Xh*T, and its parameters are put back in the units of Xh.
+T = diag([1,1./std(Xh(:,2:end),0,1)]);
+T(1,2:end) = -mean(Xh(:,2:end),1)./std(Xh(:,2:end),0,1);
+Xs = Xh*T;
+[dhat,nLLh,exitH,~,gradH,hessH] = fminunc(@(D) binaryLL(D,d,Xs,W,useProbit),dh0,Opt);
+dhat = T*dhat;
 
 Results.DesignCheck = DesignCheck;
 Results.Binary = struct();
 Results.Binary.bhat = dhat;
 Results.Binary.LL = -nLLh;
 Results.Binary.exitf = exitH;
-[Results.Binary.ihess,Results.Binary.HessDiagnostics] = hessianInverse(hessH,'hurdle participation');
+[ihessH,Results.Binary.HessDiagnostics] = hessianInverse(hessH,'hurdle participation');
+Results.Binary.MaxNewtonStepSE = max(abs(ihessH*gradH)./sqrt(diag(ihessH))); % as CDM does for the trips part
+if Results.Binary.MaxNewtonStepSE > 0.1
+    warning('CDM:NotConverged',['hurdle participation: the reported estimates are not at the maximum of the log-likelihood - ', ...
+        'a Newton step would still move a parameter by %.2g standard errors (largest absolute gradient %.3g, exit flag %d).'], ...
+        Results.Binary.MaxNewtonStepSE,max(abs(gradH)),exitH);
+end
+ihessH = T*ihessH*T';
+Results.Binary.ihess = (ihessH+ihessH')/2;
 Results.Binary.std = sqrt(diag(Results.Binary.ihess));
 Results.Binary.probit = useProbit;
 

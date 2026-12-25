@@ -469,6 +469,32 @@ catch ME
 end
 report('hurdle with NCT > 1 and respondent weights',ok,detail);
 
+%% Hurdle with an income in PLN
+% The participation equation used to stop up to ten standard errors short of the maximum when a
+% covariate was in the thousands, with exit flag 2 and without a message.
+ok = false; detail = '';
+try
+    incP = lognrnd(log(4200),0.45,n,1); unit = [1 1000]; Rin = cell(1,2);
+    Yin = double(rand(n,1) < 1./(1+exp(-(0.1-0.025*Xa(:,2)+0.0002*incP)))).*Yt;
+    for q = 1:2
+        B_backup = [];
+        IN = struct('Xa',Xa,'Y',Yin,'Xh',[Xa(:,2),incP/unit(q)]);
+        EO = struct('NP',n,'NCT',1,'Display',0,'NamesA',{{'Cons';'Travel cost';'Income'}},'TC_par_index',2);
+        [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+        OO.Display = 'off'; OO.OutputFcn = [];
+        Rin{q} = CDM_hurdle(IN,Res,EO,OO);
+    end
+    Xh1 = [ones(n,1),Xa(:,2),incP]; P1 = 1./(1+exp(-Xh1*Rin{1}.Binary.bhat)); % one Newton step from the estimates
+    stepSE = max(abs((Xh1'*(Xh1.*(P1.*(1-P1))))\(Xh1'*((Yin > 0)-P1)))./Rin{1}.Binary.std);
+    dUnit = max(abs(Rin{1}.Binary.bhat.*[1;1;1000]-Rin{2}.Binary.bhat)./Rin{2}.Binary.std);
+    ok = stepSE < 1e-3 && dUnit < 1e-3 && max(abs(Rin{1}.Binary.std.*[1;1;1000]./Rin{2}.Binary.std-1)) < 1e-3 && ...
+        Rin{1}.Binary.MaxNewtonStepSE < 1e-3;
+    detail = sprintf('distance to the maximum %.1e s.e., from the estimates in thousands of PLN %.1e s.e.',stepSE,dUnit);
+catch ME
+    detail = ME.message;
+end
+report('hurdle participation with a covariate in the thousands',ok,detail);
+
 %% Hurdle with a parameter held fixed
 % it is not estimated: not counted in k (AIC, BIC) and without a standard error
 ok = false; detail = '';
