@@ -188,6 +188,14 @@ elseif NB == 1
         xC = cLam1./(cTh1+cLam1);
         xC(isnan(xC)) = 1; % exp() overflowed at a trial point of the optimizer; betainc stops on a NaN
         survC = betainc(xC,Censored,cTh1);
+        % For a large theta betainc is off by 1e-9 to 1e-8 of the probability, by an amount that
+        % changes with theta. The log-likelihood does not notice, but the Hessian divides the
+        % change of the gradient by a step of 1e-8: the row of ln(alpha) was noise, and it spoilt
+        % the standard errors of beta. nbSurvival sums the probabilities instead.
+        sumC = cTh1 > thetaLarge & isfinite(cLam1);
+        if any(sumC)
+            survC(sumC) = nbSurvival(cfit(sumC),cTh1(sumC),Censored,false);
+        end
 
         cfit = cfit(:,ones(Censored,1));
         cfit2 = cfit2(:,ones(Censored,1));
@@ -229,6 +237,9 @@ elseif NB == 1
                 survS = betainc(xC,Censored-1,cTh1+1);
                 tailC = survS < 1e-8 | cTh1 > thetaLarge;
                 ftmp(tailC) = survS(tailC);
+                if any(sumC) % see survC
+                    ftmp(sumC) = nbSurvival(cfit(sumC,1),cTh1(sumC),Censored,true);
+                end
             end
 
             if RealMin ~= 0
@@ -611,6 +622,21 @@ for i = find(ftmp < 1e-290)'
     end
     m = max(logf);
     lnP(i) = m + log(sum(exp(logf-m)));
+end
+
+
+function p = nbSurvival(fit,theta,C,stratified)
+% nbSurvival is the probability P(Y >= C) of the censored cell for a large theta: one minus the
+% probabilities below C or, where that difference would lose digits, the sum from C upwards.
+k = 0:(C-1);
+k = k(ones(length(fit),1),:);
+logf = nbLargeTheta(k,fit(:,ones(C,1)),theta(:,ones(C,1)));
+if stratified
+    logf = logf + log(k) - fit(:,ones(C,1)); % P*(k) = k*f(k)/lambda
+end
+p = 1 - sum(exp(logf),2);
+for i = find(p < 1e-2)'
+    p(i) = exp(logTail(0,fit(i),theta(i),C,stratified));
 end
 
 

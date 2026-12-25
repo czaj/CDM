@@ -940,6 +940,66 @@ rng(streamState)
 report('A28','standard errors without overdispersion',ok,false,detail);
 
 
+%% A32 - the same with right-censored counts
+% The probability of the censored cell came from betainc, whose small errors at a large theta
+% filled the row of ln(alpha) in the Hessian: standard errors of beta off by up to 90 percent in
+% every second sample, without a warning. They have to be those of the censored Poisson model.
+ok = true; detail = '';
+streamState = rng;
+try
+    worst = 0; nBound = 0; m = 1000;
+    for rep = 1:8
+        rng(95000+rep,'twister')
+        clear INPUT
+        INPUT.Xa = [ones(m,1),4+36*rand(m,1),randn(m,1)];
+        Yp = poissrnd(exp(INPUT.Xa*[1.6;-0.045;0.25]));
+        for run32 = 1:3 % NB2, NB1, NB2 for an on-site sample
+            INPUT.Y = Yp+(run32 == 3);
+            EstimOpt = struct('NP',m,'NCT',1,'Display',0,'Censored',4,'Truncated',2*(run32 == 3),'NBtype',2-(run32 == 2));
+            B_backup = [];
+            [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+            Rp = CDM(IN,Res,EO,quietOptim(OO));
+            EstimOpt.NB = 1; w0 = warning('off','all'); B_backup = [];
+            [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+            R = CDM(IN,Res,EO,quietOptim(OO));
+            warning(w0);
+            if R.LL-Rp.LL > 1e-3, continue, end % some overdispersion in this sample
+            worst = max(worst,max(abs(R.std(1:3)./Rp.std(1:3)-1))); nBound = nBound+1;
+        end
+    end
+    % the probability itself, next to the theta at which the sum takes over from betainc: two,
+    % one and no censored observations
+    worstP = 0;
+    for lnTheta = [8 9.2 9.22 12 15]
+        for tr = [0 1 2]
+            E = struct('NB',1,'NBtype',2,'Zinf',0,'Truncated',tr,'Censored',4,'NVarA',2,'NVarNB',1,'NVarZinf',0,'RealMin',0);
+            X32 = [1 0;1 -3;1 1]; lam = exp(X32*[0.5;1]); th = exp(lnTheta);
+            pk = zeros(3,4); % products instead of gamma functions, exact for a large theta
+            for k32 = 0:3
+                pk(:,k32+1) = exp(sum(log1p((0:k32-1)/th))-gammaln(k32+1)+k32*log(lam)-(k32+th)*log1p(lam/th));
+            end
+            switch tr
+                case 0, pC = 1-sum(pk,2);
+                case 1, pC = (1-sum(pk,2))./(1-pk(:,1));
+                case 2, pC = 1-pk*(0:3)'./lam;
+            end
+            for rows = {1:3,2:3,3}
+                r = rows{1}'; y = 4*ones(numel(r),1); y(end+1) = 1; x = [X32(r,:);1 0]; %#ok<AGROW>
+                f = LL_CDM(y,x,ones(numel(y),1),zeros(numel(y),0),E,[0.5;1;-lnTheta]);
+                worstP = max(worstP,max(abs(exp(-f(1:end-1))./pC(r)-1)));
+            end
+            f = LL_CDM([1;2],[1 0;1 1],ones(2,1),zeros(2,0),E,[0.5;1;-lnTheta]); ok = ok && all(isfinite(f));
+        end
+    end
+    ok = ok && worst < 1e-3 && nBound >= 8 && worstP < 1e-6;
+    detail = sprintf('s.e. of beta within %.2g of the censored Poisson ones in %d models, probability within %.1g',worst,nBound,worstP);
+catch ME
+    ok = false; detail = ME.message;
+end
+rng(streamState)
+report('A32','standard errors without overdispersion, censored',ok,false,detail);
+
+
 %% A29 - ConstVarActive = 1: standard errors from a numerical Hessian
 % With more than one free parameter the approximation that fmincon returns is not good enough
 ok = true; detail = '';
