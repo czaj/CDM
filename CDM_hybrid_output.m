@@ -5,8 +5,14 @@ function Results = CDM_hybrid_output(Results,exportOpt)
 %   OutputLogFile, Display, xlsOverwrite and OutputNotes (an N-by-2 cell array).
 %   Explicit calls write XLSX even with Display=0. No model is re-estimated.
 %   Public SEs require a valid Hessian and an explicit successful quadrature
-%   check. An existing InferenceValid=false or BoundaryCompetitive=true also
-%   withholds inference. Local covariance diagnostics remain in the MAT fit.
+%   check: refit with more nodes, compare (the lines are in HYBRID.md, "Inputs
+%   and a minimal call"), then set two fields of the result,
+%       R.QuadratureChecked = true;  R.QuadratureStable = true;
+%   and call this function again. No function sets them, and they have no
+%   effect in exportOpt. An existing InferenceValid=false or
+%   BoundaryCompetitive=true also withholds inference. Until then the tables
+%   show NaN, the workbook has no Word sheets, and the local SEs of the raw
+%   parameters are listed in the footer (and in R.DetailsLocalUnchecked).
 %   Positive loadings, alpha and ordered cutoffs use the delta method.
 %   See also CDM_hybrid, genOutput, writeResultsXlsx.
 
@@ -88,12 +94,8 @@ end
 % The raw block makes optimizer starts, all log gaps and transformations
 % auditable; its zero tests are omitted because several are not substantive.
 add('DetailsRaw',rawNames,b,eye(p),'Raw optimizer parameters (no zero tests)',Inf);
-if ~valid && any(isfinite(diag(V)))
+if ~valid && any(isfinite(diag(V))) % printed in the footer, see below
     Results.DetailsLocalUnchecked = [b,zeros(p,1),sqrt(max(diag(V),0)),nan(p,1)];
-    Names.DetailsLocalUnchecked = rawNames;
-    Heads.DetailsLocalUnchecked = {'Local SE only - inference not validated';'tb'};
-    template{end+1,1} = 'DetailsLocalUnchecked';
-    O.NoSigRows.DetailsLocalUnchecked = Inf;
 end
 
 n = numel(Results.INPUT.Y);
@@ -136,6 +138,18 @@ for k = 13:size(Tail,1)
     for c = 1:2
         if isempty(Tail{k,c}), Tail{k,c} = ''; elseif isnumeric(Tail{k,c}), Tail{k,c} = num2str(Tail{k,c},12); end
     end
+end
+% The local standard errors are a table in the footer and not a block of coefficients. The
+% sheets "Word 2dp" and "Word 4dp", meant for a paper, take every row with a finite standard
+% error below the headers "coef." and "st.err." (writeResultsXlsx). As long as inference is
+% not validated these were the raw optimizer parameters with the very standard errors that
+% the other blocks withhold, without a name or a warning next to them.
+if ~valid && any(isfinite(diag(V)))
+    width = max(cellfun(@numel,rawNames));
+    local = [pad(rawNames,width),num2cell(Results.DetailsLocalUnchecked(:,[1 3]))];
+    Tail(end+1:end+3,1:3) = {'','','';'Local SE only - inference not validated','',''; ...
+        pad('raw parameter',width),'estimate','local s.e.'};
+    Tail(end+1:end+p,1:3) = local;
 end
 subtitle = sprintf('%s-normal factors; %d latent factor(s)',latentLaw,O.NLatent);
 Head = {Results.Model,subtitle};

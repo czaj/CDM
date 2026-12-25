@@ -106,8 +106,11 @@ delta-method SEs using the full covariance matrix. A separate raw block
 retains every optimizer parameter. Alpha and the constrained positive anchor
 have no ordinary zero-test p-value; raw parameters have no significance stars.
 Public inference requires valid convergence/Hessian diagnostics and a passed
-quadrature check; unchecked local SEs are labelled diagnostic. The Hessian is
-a numerical derivative of the analytical score, not an analytical Hessian.
+quadrature check, which is yours to make (see below). Until then the tables show
+`NaN` for standard errors and p-values, the workbook has no Word sheets, and the
+unchecked local SEs of the raw parameters stand in the footer of the table,
+labelled as such. The Hessian is a numerical derivative of the analytical score,
+not an analytical Hessian.
 
 ## Inputs and a minimal call
 
@@ -161,9 +164,27 @@ integration accuracy. `QuadratureChecked=false` makes this distinction explicit.
 Large item loadings can require far more than 15 nodes. Evaluate the same fitted
 parameters at increased node counts, then refit both restricted and unrestricted
 models at that accuracy and compare log likelihoods and coefficients. Logarithmic
-Hermite weights preserve tails at high quadrature orders. The BlueAdapt example
-implements these checks and withholds LR p-values and welfare when unverified.
-For example, use `Quadrature='normal-grid', NNodes=128`, then refit at 256
+Hermite weights preserve tails at high quadrature orders.
+
+The check of an estimated model, and the release of its standard errors:
+
+```matlab
+Fine = Results.EstimOpt; Fine.NNodes = 2*Fine.NNodes+1;
+Fine.Display = 0; Fine.SaveXLS = 0; Fine.SaveTxtOutput = 0;
+Check = CDM_hybrid(Results.INPUT,Results,Fine,Results.OptimOpt);
+disp([Check.LL-Results.LL, max(abs(Check.bhat-Results.bhat)./Check.std)])  % both negligible?
+Results.QuadratureChecked = true; Results.QuadratureStable = true;         % only if they are
+Results = CDM_hybrid_output(Results);   % the tables and the workbook again, with standard errors
+```
+
+If the two numbers are not negligible, raise `EstimOpt.NNodes`, estimate again and
+repeat the check (the grid of all factors has at most `MaxQuadratureNodes` points).
+Both fields belong to `Results`; no function sets them, and they have no effect in
+`EstimOpt` or as export options. The check is not a formality: with six indicators
+of loading 2.5 the latent effect was 0.582 (0.017) with 15 nodes and 0.619 (0.022)
+with 81, with a valid Hessian and no warning.
+
+With the uniform grid use `Quadrature='normal-grid', NNodes=128`, then refit at 256
 with the same `GridLimit`. The grid weights are deliberately not renormalized:
 `EstimOpt.QuadratureMass` exposes retained normal mass. A coarse grid or short
 range can be inaccurate. Check mean **absolute** per-person LL differences

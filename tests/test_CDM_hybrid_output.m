@@ -60,6 +60,13 @@ assert(~R.OutputInferenceValid && all(isnan(R.DetailsA(:,3:4)),'all'));
 assert(all(isnan(R.DetailsMea1(:,3:4)),'all') && all(isnan(R.DetailsRaw(:,3:4)),'all'));
 assert(isfield(R,'DetailsLocalUnchecked') && all(isfinite(R.DetailsLocalUnchecked(:,3))));
 assert(all(isnan(R.DetailsLocalUnchecked(:,4))),'Unchecked local SEs acquired p-values.');
+% Nothing for the Word sheets yet: they held the raw parameters with the withheld SEs. The
+% footer lists these, by name.
+assert(isequal(cellstr(sheetnames(R.OutputXLSX)),{'Results';'Script';'Log'}),'An unvalidated workbook has Word sheets.');
+C=readcell(R.OutputXLSX,'Sheet','Results'); row=find(strcmp(C(:,1),'Local SE only - inference not validated'),1);
+p=numel(R.bhat); footer=C(row+1+(1:p),:);
+assert(isequal(strtrim(footer(:,1)),R.ParameterNames(:)) && max(abs(cell2mat(footer(:,2))-R.bhat))<1e-12 && ...
+    max(abs(cell2mat(footer(:,3))-R.DetailsLocalUnchecked(:,3)))<1e-12,'Local SEs are not in the footer.');
 % The app's explicit boundary veto must also survive a standalone export.
 R.QuadratureStable=true; R.InferenceValid=false;
 O.OutputFilePrefix='hybrid_veto'; O.Display=1;
