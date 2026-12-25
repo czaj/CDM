@@ -120,6 +120,18 @@ V = (V+V')/2;
 % tail, the inflation probability q when there is no excess of zeros. The draws then range over
 % many orders of magnitude (q: from zero to one), and with them E[Y] - which the data determine
 % all the same. Such an equation is held at its estimate, see holdUnidentified.
+A = []; % the Hessian, needed there for a robust covariance matrix
+if isfield(EO,'RobustStd') && EO.RobustStd == 1
+    A = zeros(numel(b));
+    part = Results;
+    if isfield(Results,'Count') % a hurdle model: the trips part, participation is never robust
+        part = Results.Count;
+    end
+    if isfield(part,'hess')
+        free = find(part.EstimOpt.BActive == 1);
+        A(free,free) = part.hess;
+    end
+end
 if EO.NB == 1 && EO.Truncated > 0 % otherwise E[Y] does not depend on the dispersion
     k = EO.NVarA+(1:EO.NVarNB);
     G = IN.Xnb; % gradient of -ln(theta)
@@ -127,7 +139,7 @@ if EO.NB == 1 && EO.Truncated > 0 % otherwise E[Y] does not depend on the disper
         k = [k,k(end)+1];
         G = [G,IN.Xa*b(1:EO.NVarA)];
     end
-    V = holdUnidentified(V,k,G,W);
+    V = holdUnidentified(V,k,G,W,A);
 end
 if EO.Zinf == 1
     k = numel(b)-EO.NVarZinf+1:numel(b);
@@ -137,7 +149,7 @@ if EO.Zinf == 1
     else
         G = 1./(1+exp(v)).*IN.Xzinf;
     end
-    V = holdUnidentified(V,k,G,W);
+    V = holdUnidentified(V,k,G,W,A);
 end
 [L,p] = chol(V,'lower');
 if p ~= 0
@@ -376,17 +388,25 @@ c(max(abs(dX-dx*c),[],1) > 1e-6*max(abs(dX),[],1)) = 0;
 end
 
 
-function V = holdUnidentified(V,k,G,W)
+function V = holdUnidentified(V,k,G,W,A)
 % holdUnidentified holds the parameters k of one equation at their estimates in the draws when
 % ln(theta), or ln(q), has a standard error above one for the average observation: theta or q
-% itself is then smaller than its standard error. The other parameters keep their covariance
-% given these. G is the gradient of ln(theta) or ln(q) with respect to the parameters k. (A
-% negative variance, from a Hessian that is not positive definite, counts by its size.)
+% itself is then smaller than its standard error. G is the gradient of ln(theta) or ln(q) with
+% respect to the parameters k. (A negative variance, from a Hessian that is not positive
+% definite, counts by its size.) The other parameters get the covariance matrix of the model in
+% which these are fixed: from the inverse Hessian it is their covariance given these; a robust
+% one is built again from the Hessian A, which is empty otherwise.
 if ~(W'*sqrt(abs(sum((G*V(k,k)).*G,2))) > 1)
     return
 end
 others = setdiff(1:size(V,1),k);
-V(others,others) = V(others,others) - V(others,k)*pinv(V(k,k))*V(k,others);
+if isempty(A)
+    V(others,others) = V(others,others) - V(others,k)*pinv(V(k,k))*V(k,others);
+elseif any(any(V(others,k)))
+    others = others(any(A(others,:),2)); % not the parameters held fixed by BActive
+    B = A*V*A;
+    V(others,others) = A(others,others)\B(others,others)/A(others,others);
+end
 V(k,:) = 0;
 V(:,k) = 0;
 V = (V+V')/2;

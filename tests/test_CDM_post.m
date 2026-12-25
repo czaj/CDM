@@ -213,11 +213,18 @@ try
     Rz1 = CDM_post(struct('bhat',[bA;-5.8],'ihess',blkdiag(Vb,4^2),'EstimOpt',Ez1,'INPUT',INz),struct('NSim',2000));
     Rz0 = CDM_post(struct('bhat',bA,'ihess',Vb,'EstimOpt',Ez0,'INPUT',setfield(INz,'Xzinf',zeros(m,0))),struct('NSim',2000)); %#ok<SFLD>
     relZ = max(abs(Rz1.CS.PerPerson([3 5])./Rz0.CS.PerPerson([3 5])-1));
+    % the same with a robust covariance matrix, whose scores are correlated: it has to be the
+    % sandwich of the model without inflation
+    Hr = blkdiag(inv(Vb),1/16); Hr(1,5) = 0.2; Hr(5,1) = 0.2; Sr = 2*Hr; Sr(1,5) = 0.9*sqrt(Sr(1,1)*Sr(5,5)); Sr(5,1) = Sr(1,5);
+    Er = mergeOpt(Ez1,struct('RobustStd',1,'BActive',ones(1,5)));
+    Rr1 = CDM_post(struct('bhat',[bA;-5.8],'ihess',Hr\Sr/Hr,'hess',Hr,'EstimOpt',Er,'INPUT',INz),struct('NSim',2000));
+    Rr0 = CDM_post(struct('bhat',bA,'ihess',2*Vb,'EstimOpt',Ez0,'INPUT',setfield(INz,'Xzinf',zeros(m,0))),struct('NSim',2000)); %#ok<SFLD>
+    relZ = max([relZ,abs(Rr1.CS.PerPerson([3 5])./Rr0.CS.PerPerson([3 5])-1)]);
     % a dispersion that is identified takes part in the draws as before
     Vo = blkdiag(Vb,0.3^2); Ro = CDM_post(struct('bhat',[bA;-0.7],'ihess',Vo,'EstimOpt',Eb2,'INPUT',INb),struct('NSim',2000));
     s0 = rng; rng(2000+20260829,'twister'); B = [bA;-0.7]+chol(Vo,'lower')*randn(5,2000); rng(s0);
     own = quantile(mean(1+exp(Xm*B(1:4,:)).*(1+exp(B(5,:))),1)./(-B(2,:)),[0.025 0.975]);
-    ok = relS(1) > 0.8 && relS(2) < 1.3 && relZ < 0.05 && max(abs(Ro.CS.PerPerson([3 5])./own-1)) < 1e-10;
+    ok = relS(1) > 0.8 && relS(2) < 1.3 && relZ < 0.015 && max(abs(Ro.CS.PerPerson([3 5])./own-1)) < 1e-10;
     detail = sprintf('log-series: %.2f to %.2f of the estimate; no excess of zeros: within %.1f%% of the Poisson interval',relS,100*relZ);
 catch ME
     detail = ME.message;
