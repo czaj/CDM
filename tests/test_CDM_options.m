@@ -940,6 +940,26 @@ rng(streamState)
 report('A28','standard errors without overdispersion',ok,false,detail);
 
 
+%% A33 - the travel cost column is not guessed from names that do not fit the columns
+% One name forgotten: the names are replaced by numbers, and the surplus was read from the
+% column that follows the travel cost.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = [Xa(:,1),randn(n,1)*0.3,Xa(:,2)]; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.NamesA = {'Cons';'Travel cost'};
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    B_backup = []; R = CDM(IN,Res,EO,quietOptim(OO));
+    EO.NamesA = {'Cons';'Income';'Travel cost'};
+    B_backup = []; Rfull = CDM(IN,Res,EO,quietOptim(OO));
+    ok = R.EstimOpt.TC_par_index == 0 && ~isfield(R,'DetailsCS') && Rfull.EstimOpt.TC_par_index == 3;
+    detail = sprintf('two names for three columns: column %d; three names: column %d',R.EstimOpt.TC_par_index,Rfull.EstimOpt.TC_par_index);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A33','travel cost not guessed from names that do not fit',ok,false,detail);
+
+
 %% A32 - the same with right-censored counts
 % The probability of the censored cell came from betainc, whose small errors at a large theta
 % filled the row of ln(alpha) in the Hessian: standard errors of beta off by up to 90 percent in

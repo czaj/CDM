@@ -12,8 +12,8 @@ function Results = CDM_post(Results,EstimOpt)
 %   NSim        number of Krinsky-Robb draws (default 1e3)
 %   CIlevel     confidence level for the simulated intervals (default 0.95)
 %   Display     0 to compute quietly
-%   TC_par_index  index of the travel cost parameter; consumer surplus is skipped
-%                 when it is not set
+%   TC_par_index  index of the travel cost parameter (default: that of the model, set
+%                 by the user or found by its name, see CDM); 0 skips consumer surplus
 %
 % Adds to Results:
 %   EY          expected trips per observation, at the estimates

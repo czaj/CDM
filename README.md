@@ -114,7 +114,7 @@ Set these in `EstimOpt` before calling `DataCleanCDM`.
 | `Truncated` | 0 = none (default), 1 = zero truncation, 2 = zero truncation with endogenous stratification |
 | `Censored` | right-censoring point; observations above it are censored (with a warning) |
 | `NamesA`, `NamesNB`, `NamesZinf` | variable labels for the output |
-| `TC_par_index` | index of the travel cost parameter in `Xa`, used for consumer surplus |
+| `TC_par_index` | index of the travel cost parameter in `Xa`, used for consumer surplus. If it is not set, the first column whose name in `NamesA` contains cost, koszt, price or fee is taken (names inside words count: "Coffee"); without such a name no surplus is reported |
 | `AllowRankDeficient` | 1 to downgrade the rank check on the explanatory variables from an error to a warning |
 | `Display` | 1 (default) prints the results, 0 runs quietly |
 | `ProjectName` | appended to the name of the saved `.xlsx` file |

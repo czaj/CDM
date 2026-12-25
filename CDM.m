@@ -44,7 +44,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %     endogenous stratification (on-site sample)
 %   Censored - right-censoring point; observations above it are censored
 %   TC_par_index - which parameter of Xa is the travel cost, used to report
-%     consumer surplus per trip as -1/beta
+%     consumer surplus per trip as -1/beta. Without it, it is the first column whose
+%     name in NamesA contains cost, koszt, price or fee; no such name, no surplus
 %   AllowRankDeficient - set to 1 to downgrade the rank check on the explanatory
 %     variables from an error to a warning (see CDM_checkdesign)
 %
@@ -157,7 +158,7 @@ if isfield(EstimOpt,'TC_par_index') == 0 || isempty(EstimOpt.TC_par_index) || Es
     % surplus of whatever happened to sit there. Match on the name instead, and
     % report no consumer surplus at all rather than a confident wrong number.
     EstimOpt.TC_par_index = 0;
-    if isfield(EstimOpt,'NamesA') && ~isempty(EstimOpt.NamesA)
+    if isfield(EstimOpt,'NamesA') && numel(EstimOpt.NamesA) == size(INPUT.Xa,2) % otherwise a name says nothing about its column
         hit = find(~cellfun(@isempty,regexpi(EstimOpt.NamesA(:),'cost|koszt|price|fee')),1);
         if ~isempty(hit)
             EstimOpt.TC_par_index = hit;
