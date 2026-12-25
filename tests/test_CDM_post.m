@@ -177,6 +177,24 @@ for q = 1:size(variants,1)
     report(['effects on E[Y]: ' variants{q,1}],ok,detail);
 end
 
+% At the Poisson boundary ln(alpha) has a standard error in the hundreds. Simulated with it,
+% E[Y] of an on-site sample went to infinity: surplus per person [61.6, 7e135].
+ok = false; detail = '';
+try
+    Eb1 = mergeOpt(Em,struct('Truncated',2,'Params',4)); Eb2 = mergeOpt(Eb1,struct('NB',1,'NVarNB',1,'Params',5));
+    INb = struct('Y',mod((1:m)',5)+1,'Xa',Xm,'Xnb',zeros(m,0),'Xzinf',zeros(m,0),'W',ones(m,1));
+    Vb = diag([4e-3,4e-6,4e-4,4e-3]);
+    Rb1 = CDM_post(struct('bhat',bA,'ihess',Vb,'EstimOpt',Eb1,'INPUT',INb),struct('NSim',2000));
+    INb.Xnb = ones(m,1);
+    Rb2 = CDM_post(struct('bhat',[bA;-14.8],'ihess',blkdiag(Vb,431^2),'EstimOpt',Eb2,'INPUT',INb),struct('NSim',2000));
+    ok = all(abs(Rb2.CS.PerPerson([1 3 5])./Rb1.CS.PerPerson([1 3 5])-1) < 0.05) && ...
+        all(abs(Rb2.Margins.AME(2:4,2)./Rb1.Margins.AME(2:4,2)-1) < 0.15);
+    detail = sprintf('surplus per person [%.1f, %.1f], Poisson [%.1f, %.1f]',Rb2.CS.PerPerson([3 5]),Rb1.CS.PerPerson([3 5]));
+catch ME
+    detail = ME.message;
+end
+report('intervals of an NB model at the Poisson boundary',ok,detail);
+
 %% Consumer surplus recovered on simulated data
 rng(777)
 n = 4000;

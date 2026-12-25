@@ -110,6 +110,17 @@ rng(EO.NSim + 20260829,'twister');
 V = Results.ihess;
 V(~isfinite(V)) = 0;
 V = (V+V')/2;
+if EO.NB == 1 && EO.Truncated > 0
+    % A Negative Binomial model of counts without overdispersion ends at the Poisson boundary.
+    % ln(alpha) then has a standard error in the hundreds, or none, and draws with it would send
+    % E[Y] of a truncated model to infinity. It is held at its estimate: the model is Poisson.
+    kNB = EO.NVarA+(1:EO.NVarNB);
+    varLnAlpha = sum((IN.Xnb*V(kNB,kNB)).*IN.Xnb,2);
+    if min(varLnAlpha) > 10^2
+        kNB = [kNB,kNB(end)+(1:isequal(EO.NBtype,3))]; % the power P of NB-P goes with it
+        V(kNB,:) = 0; V(:,kNB) = 0;
+    end
+end
 [L,p] = chol(V,'lower');
 if p ~= 0
     L = chol(nearestSPD(V),'lower');
