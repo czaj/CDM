@@ -443,6 +443,17 @@ catch ME
 end
 report('Voung test detects zero inflation',ok,detail);
 
+% in either order of the arguments the log-likelihoods carry the names of their models
+ok = false; detail = '';
+try
+    txt = evalc('CDM_compare(Rz,Rp);');
+    ok = ~isempty(regexp(txt,sprintf('LL zero-inflated model: +%.4f\\s+LL plain model: +%.4f',Rz.LL,Rp.LL),'once')) && contains(txt,'favours the zero-inflated');
+    detail = sprintf('zero-inflated %.4f, plain %.4f',Rz.LL,Rp.LL);
+catch ME
+    detail = ME.message;
+end
+report('Voung test names the models',ok,detail);
+
     function R = CDM_compareStub(R)
         % a Poisson result with fewer regressors, declared to be an NB model
         R.EstimOpt.NB = 1; R.EstimOpt.NVarNB = 1; R.EstimOpt.NBtype = 2;

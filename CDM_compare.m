@@ -100,11 +100,12 @@ elseif sameCount && E1.NB == E2.NB && E1.Zinf ~= E2.Zinf
     if ~isfield(Results1,'LLdetailed') || ~isfield(Results2,'LLdetailed')
         error('CDM_compare: the Voung test needs Results.LLdetailed from both models')
     end
+    labels = {'LL plain model:','LL zero-inflated model:'}; % voung_test prints 'model 1' and 'model 2' of its own
     if E1.Zinf == 1 % the plain model has to go first for the sign convention below
         [Results1,Results2] = deal(Results2,Results1);
         [k1,k2] = deal(k2,k1);
+        labels = labels([2 1]);
     end
-    labels = {'LL model 1:','LL model 2:'};
     Test.type = 'Voung, plain vs zero-inflated (non-nested)';
     V = voung_test(Results1.LLdetailed,Results2.LLdetailed,k1,k2); % returns [statistic, p]
     Test.statistic = V(1);
