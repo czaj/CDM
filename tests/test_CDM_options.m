@@ -1000,7 +1000,7 @@ try
     warning(w0);
     row = Rt.R_out{find(strcmp(Rt.R_out(:,1),'Hessian'),1),2};
     rel = max(abs(Rt.std./Rq.std-1));
-    ok = rel < 1e-3 && contains(row,'BHHH') && contains(row,'numerically') && ~contains(row,'analytical') && contains(txt,'Analytical Hessian not available');
+    ok = rel < 1e-3 && contains(row,'user-supplied, BHHH') && ~contains(row,'analytically') && contains(txt,'Analytical Hessian not available');
     detail = sprintf('s.e. within %.1g of the default ones, labelled "%s"',rel,row);
 catch ME
     ok = false; detail = ME.message;
@@ -1220,6 +1220,52 @@ catch ME
 end
 rng(streamState)
 report('A38','standard errors close to the Poisson boundary',ok,false,detail);
+
+
+%% A39 - the default of HessEstFix
+% The observed Hessian, calculated at the estimates: 5, from the analytical gradient, or 3, from
+% the log-likelihood, with NumGrad = 1. A value given by the user is kept.
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'Y',poissrnd(Lam),'MissingInd',zeros(n,1));
+    given = {{},{'NumGrad',1},{'HessEstFix',0},{'HessEstFix',1},{'HessEstFix',2},{'HessEstFix',3},{'HessEstFix',5},{'HessEstFix',5,'NumGrad',1},{'HessEstFix',7}};
+    want = [5 5; 3 3; 0 0; 1 1; 2 2; 3 3; 5 5; 5 3; 5 5]; got = NaN(size(want)); row = cell(size(want,1),1); w0 = warning('off','hessianDiagnostics:InformationMatrixEquality');
+    for q = 1:numel(given)
+        [~,IN,Res,EO,OO] = evalc('cdm_test_clean(INb,struct(''NP'',n,''NCT'',1,''Display'',1,given{q}{:}))');
+        B_backup = []; [~,R] = evalc('CDM(IN,Res,EO,quietOptim(OO))');
+        got(q,:) = [EO.HessEstFix,R.EstimOpt.HessEstFix]; row{q} = R.R_out{find(strcmp(R.R_out(:,1),'Hessian'),1),2};
+    end
+    warning(w0);
+    ok = isequal(got,want) && contains(row{1},'central differences of the analytical gradient') && contains(row{2},'numerically') && ...
+        contains(row{3},'retained from optimization') && contains(row{4},'BHHH');
+    detail = sprintf('after DataCleanCDM %s, used %s, default "%s"',mat2str(got(:,1)'),mat2str(got(:,2)'),row{1});
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A39','default Hessian for the standard errors',ok,false,detail);
+
+
+%% A40 - the default standard errors do not depend on the optimizer
+% trust-region with the user-supplied Hessian and L-BFGS keep no observed Hessian: BHHH, whose
+% standard errors are half of the others for overdispersed counts, and none at all
+ok = true; detail = '';
+try
+    INb = struct('Xa',Xa,'Y',nbinrnd(1,1./(1+Lam)),'MissingInd',zeros(n,1)); w0 = warning('off','hessianDiagnostics:InformationMatrixEquality');
+    [IN,Res,EO,OO] = cdm_test_clean(INb,struct('NP',n,'NCT',1,'Display',0));
+    OO = quietOptim(OO); rel = zeros(1,5);
+    for q = 1:5 % the default; trust-region; L-BFGS, also with HessEstFix = 0; trust-region with the Hessian of the optimizer
+        OOq = OO; if q == 2 || q == 5, OOq.Algorithm = 'trust-region'; OOq.Hessian = 'user-supplied'; elseif q > 2, OOq.HessianApproximation = 'lbfgs'; end
+        EOq = EO; if q > 3, EOq.HessEstFix = 0; end
+        B_backup = []; R = CDM(IN,Res,EOq,OOq);
+        rel(q) = max(abs(R.std./sqrt(diag(inv(Xa'*(Xa.*exp(Xa*R.bhat)))))-1)); % the Hessian of the Poisson model
+    end
+    warning(w0);
+    ok = all(rel(1:4) < 1e-6) && rel(5) > 0.2;
+    detail = sprintf('distance from the analytical Hessian: default %.1g, trust-region %.1g, L-BFGS %.1g, %.1g; trust-region with HessEstFix = 0 (BHHH) %.2f',rel);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A40','default standard errors for every algorithm',ok,false,detail);
 
 
 if verbose

@@ -12,7 +12,8 @@ Update CDM and [Tools](https://github.com/czaj/Tools) together.
 - [A. Results to estimate again, numbers to replace](#a-results-to-estimate-again-numbers-to-replace)
 - [B. What was corrected](#b-what-was-corrected)
 - [C. New errors, warnings, files and fields](#c-new-errors-warnings-files-and-fields)
-- [D. Documentation and tests](#d-documentation-and-tests)
+- [D. Changed defaults, and how to get the old ones](#d-changed-defaults-and-how-to-get-the-old-ones)
+- [E. Documentation and tests](#e-documentation-and-tests)
 
 ### A. Results to estimate again, numbers to replace
 
@@ -30,7 +31,7 @@ The last column has the largest effects seen, mostly in simulated data; other da
 | **Negative Binomial**, all variants | counts with little or no overdispersion: `ln alpha` below about -5 | first version | rounding noise in the standard errors of all parameters: off by up to 59%, in right-censored models by up to 91%. With `ln alpha` below -25 the reported optimum can be a false one. Or report the Poisson model, if `CDM_compare` finds it adequate |
 | All | a covariate or travel cost in the hundreds or thousands, or an exit flag other than 1 | first version | the optimizer can stop before the maximum: surplus off by up to 17%. Nothing said so; `CDM:NotConverged` does now (section C) |
 | All | `BActive` with starting values of your own (`b0`), when a model with as many parameters had been estimated in the same session, or when `b0` had the wrong length | first version | the parameter was held at another value than the one asked for |
-| All | `NumGrad = 1` with the default `HessEstFix = 0` | first version | standard errors 5% to 300% off, or `NaN`; estimates are right |
+| All | `NumGrad = 1` with `HessEstFix = 0`, the default of that time | first version | standard errors 5% to 300% off, or `NaN`; estimates are right |
 | All | `OptimOpt.Algorithm = 'trust-region'`, `Hessian = 'user-supplied'` and `ApproxHess = 0` | first version | BHHH standard errors labelled "analytical": half of the right ones for a Poisson model of overdispersed counts |
 | Panels (`NCT` > 1) | weights that differ between the observations of a respondent | first version | the weight of the first observation was used for all |
 | All | `INPUT.Xnb` given while `NB = 0` | first version | pseudo-R² against a Poisson instead of a Negative Binomial null model |
@@ -69,12 +70,20 @@ hurdle models with `Xnb` or `Censored` estimated with version 1.0.0 have to be e
 
 - **Input that is now refused**: `CDM:SampleSize` - rows of `Y` do not equal `NP*NCT`; `CDM:Options` - `Truncated`, `Zinf` or `Censored` outside its range; `CDM:Weights` - weights that differ within a respondent or are missing; `CDM:RankDeficientDesign` - now also for the participation equation of a hurdle model, such as a complete set of dummies; `CDM:StartingValues` - no finite log-likelihood or gradient at the start; `CDM:Arguments`; a negative cost per km in `TravelCost`.
 - **Warnings**: `CDM:NotConverged` - the estimates are more than 0.1 standard errors from the maximum, or the model fits worse than its constants-only model (both parts of a hurdle). With a travel cost in the hundreds divide it by 10 or 100, or set `EstimOpt.StepTolerance = 1e-12`. `CDM:StartingValues` - starting values of the wrong length although `BActive` holds a parameter.
-- **Standard errors** come from a numerical Hessian with `NumGrad = 1`, `ConstVarActive = 1` and `ApproxHess = 0`, with a message. A parameter the likelihood does not respond to has a standard error of `NaN` instead of 0.
+- **Standard errors**: with `HessEstFix = 0` and `NumGrad = 1`, `ConstVarActive = 1`, `ApproxHess = 0` or L-BFGS the optimizer has no Hessian that gives valid ones; the Hessian is then calculated at the estimates, with a message. A parameter the likelihood does not respond to has a standard error of `NaN` instead of 0.
 - **File names**: the trips part of a hurdle model is saved as `HURDLE_<tag>_results_<ProjectName>.xlsx`; it used to overwrite the workbook of the plain model. An unchecked hybrid workbook has no Word sheets; its local standard errors stand in the footer.
 - **New fields**: `Results.OutputFile`, `Results.OutputLog`; `Margins.Discrete`, the change of E[Y] when a 0/1 variable goes from 0 to 1 (`Margins.AME` stays the derivative); of a hurdle model `exitf` (participation, trips), `Binary.MaxNewtonStepSE`, `DesignCheck.Xh`. `CountFit.df` is the number of cells less one.
 - Random numbers drawn after a call of `CDM_post`, and so the results of simulations, differ from earlier runs. A run with `Display = 0` no longer writes `B_backup`.
 
-### D. Documentation and tests
+### D. Changed defaults, and how to get the old ones
+
+Values that you set yourself are kept.
+
+| What | Now | Before | The old behaviour |
+|---|---|---|---|
+| **Standard errors**, `EstimOpt.HessEstFix` | 5: the observed Hessian, calculated at the estimates from the analytical gradient (3, from the log-likelihood, with `NumGrad = 1`). The participation equation of a hurdle model likewise | 0: the Hessian retained from the optimization. With the default algorithm the numbers are the same to about five digits (at most 4e-6 apart in 90 models), but with `trust-region` and a user-supplied Hessian they were BHHH standard errors, and with L-BFGS `CDM` stopped | `EstimOpt.HessEstFix = 0` |
+
+### E. Documentation and tests
 
 - README: batch runs, output files, all options, required toolboxes; the options and results of `CDM_post`; the citation link of Englin and Shonkwiler (1995). HYBRID.md: how to check the quadrature and release the standard errors of a table. AGENTS.md: rules and a complete example for AI coding agents.
 - `CDM_demo` saves one workbook per model.

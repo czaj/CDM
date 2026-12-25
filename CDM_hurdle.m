@@ -37,7 +37,9 @@ function Results = CDM_hurdle(INPUT,Results_old,EstimOpt,OptimOpt)
 % first. The warning CDM:NotConverged covers both parts (Results.Binary.MaxNewtonStepSE,
 % Results.Count.diagnostics.MaxNewtonStepSE). The participation equation is estimated on
 % standardized covariates, so the unit of Xh does not matter; EstimOpt.eps and the other
-% tolerances apply to the trips part only.
+% tolerances apply to the trips part only. Its standard errors are those of the observed
+% Hessian at the estimates (with HessEstFix = 0 the one retained from the optimization);
+% HessEstFix = 1 to 3 and RobustStd apply to the trips part only.
 %
 % See also CDM, CDM_post, CDM_compare, CDM_EY
 %
@@ -125,6 +127,9 @@ T = diag([1,1./std(Xh(:,2:end),0,1)]);
 T(1,2:end) = -mean(Xh(:,2:end),1)./std(Xh(:,2:end),0,1);
 Xs = Xh*T;
 [dhat,nLLh,exitH,~,gradH,hessH] = fminunc(@(D) binaryLL(D,d,Xs,W,useProbit),dh0,Opt);
+if ~isfield(EstimOpt,'HessEstFix') || ~isequal(EstimOpt.HessEstFix,0) % evaluated anew at the estimates, as in the trips part
+    hessH = hessianFromGradient(@(D) binaryGradient(D,d,Xs,W,useProbit),dhat);
+end
 dhat = T*dhat;
 
 Results.DesignCheck = DesignCheck;
@@ -376,6 +381,11 @@ else
     P = 1./(1+exp(-Xh*D));
 end
 P = min(max(P,realmin),1-eps);
+end
+
+
+function g = binaryGradient(D,d,Xh,W,useProbit)
+[~,g] = binaryLL(D,d,Xh,W,useProbit);
 end
 
 

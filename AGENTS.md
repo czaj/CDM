@@ -69,7 +69,7 @@ After you estimate a model for the user, always tell the user where the results 
 
 ## Conventions of the package owner
 
-- Standard errors come from the inverse of the observed Hessian (the default, `HessEstFix = 0`). Do not switch on robust standard errors (`RobustStd = 1`), BHHH (`HessEstFix = 1, 2`) or anything else unless the user asks.
+- Standard errors come from the inverse of the observed Hessian, calculated at the estimates (the default: `HessEstFix = 5`, or 3 with a numerical gradient). Do not switch on robust standard errors (`RobustStd = 1`), BHHH (`HessEstFix = 1, 2`) or anything else unless the user asks. An `EstimOpt` saved with results of an earlier version holds `HessEstFix = 0`, the default of that time: remove the field before you use it for a new model.
 - Significance stars: `***` p<0.01, `**` p<0.05, `*` p<0.10. Report estimates that are not significant as well. The intercept of the overdispersion equation (`ln alpha`) carries no stars on purpose.
 
 ## Tests

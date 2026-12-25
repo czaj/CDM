@@ -131,12 +131,12 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | option | description |
 | --- | --- |
 | `NumGrad` | 0 = analytical gradient (default), 1 = numerical (the standard errors then come from a numerical Hessian, `HessEstFix = 3`) |
-| `HessEstFix` | 0 = the Hessian at the solution returned by the optimizer, i.e. the observed Hessian by finite differences of the analytical gradient (default; with `OptimOpt.Algorithm = 'trust-region'` and a user-supplied Hessian it is BHHH, as the output says), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
-| `ApproxHess` | 1 (default) for a BHHH approximation of the user-supplied Hessian, used when `OptimOpt.Algorithm = 'trust-region'` and `OptimOpt.Hessian = 'user-supplied'`; 0 for an analytical one is not derived for count models — the optimizer then gets BHHH as well, and the standard errors come from a numerical Hessian |
+| `HessEstFix` | the matrix whose inverse gives the standard errors; the `Hessian` row of the output names it. 5 (default) = the observed Hessian at the estimates, by central differences of the analytical gradient; 3 (default with `NumGrad = 1`) = the observed Hessian by differences of the log-likelihood; 1 = BHHH, 2 = BHHH with high-precision scores; 4 = analytical (not derived for count models — falls back to 3); 0 = the Hessian retained from the optimization: with the default algorithm the observed Hessian too, from less accurate forward differences, but BHHH with `OptimOpt.Algorithm = 'trust-region'` and a user-supplied Hessian (with `ConstVarActive = 1`, `NumGrad = 1` or L-BFGS there is no valid one, and 5 or 3 is used, with a message) |
+| `ApproxHess` | 1 (default) for a BHHH approximation of the user-supplied Hessian, used when `OptimOpt.Algorithm = 'trust-region'` and `OptimOpt.Hessian = 'user-supplied'`; 0 for an analytical one is not derived for count models — the optimizer then gets BHHH as well, which is not used for the standard errors |
 | `RobustStd` | 1 for sandwich (robust) standard errors |
 | `RealMin` | kept for older scripts, no effect on the results any more: it put a floor under the probability of the censored cell, which is now computed in logs where it would underflow |
 | `BActive` | vector of ones; 0 holds that parameter at its starting value (supply starting values as `Results.<model>.b0`, e.g. `Results.NB.b0`) |
-| `ConstVarActive` | 1 to impose the `BActive` restrictions through constrained optimization (`fmincon`) instead; the standard errors then come from a numerical Hessian |
+| `ConstVarActive` | 1 to impose the `BActive` restrictions through constrained optimization (`fmincon`) instead |
 | `FunctionTolerance`, `StepTolerance`, `OptimalityTolerance` | passed on to the optimizer; `eps` sets all three |
 
 ## Results

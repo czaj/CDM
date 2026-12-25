@@ -62,17 +62,19 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Modelling options from DataCleanCDM:
 %   ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical (not derived
-%     for count models - falls back to BHHH, with standard errors from a numerical Hessian)
+%     for count models - falls back to BHHH; the standard errors do not come from it then)
 %   RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 %   NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 %   RealMin = 0; kept for older scripts - the floor it put under the probability of the
 %     censored cell is no longer needed, LL_CDM computes it in logs where it underflows
-%   HessEstFix = 0; Options:
+%   HessEstFix = 5, or 3 with NumGrad = 1; the matrix whose inverse gives the standard errors:
 % o   0 - use optimization Hessian,
 % o   1 - use jacobian-based (BHHH) Hessian,
 % o   2 - use high-precision jacobian-based (BHHH) Hessian,
 % o   3 - use numerical Hessian,
-% o   4 - use analytical Hessian (not derived for count models - falls back to 3)
+% o   4 - use analytical Hessian (not derived for count models - falls back to 3),
+% o   5 - use central differences of the analytical gradient
+%     3 and 5 are the observed Hessian, evaluated anew at the estimates
 %
 % Example:
 %    [INPUT,Results,EstimOpt,OptimOpt] = DataCleanCDM(INPUT,EstimOpt);
@@ -304,12 +306,12 @@ end
 if isfield(EstimOpt,'ApproxHess') && EstimOpt.ApproxHess == 0 && isequal(OptimOpt.Hessian,'user-supplied') && ~isequal(OptimOpt.Algorithm,'quasi-newton')
     % The same Hessian, asked for as the user-supplied one of the optimizer. LL_CDM_MATlike
     % returns BHHH whatever ApproxHess says; its standard errors were labelled analytical.
-    if EstimOpt.Display == 1
-        cprintf(rgb('DarkOrange'), 'WARNING: Analytical Hessian not available for count data models - the optimizer is given BHHH instead (EstimOpt.ApproxHess = 1), the standard errors come from a numerical Hessian (EstimOpt.HessEstFix = 3) \n')
-    end
     EstimOpt.ApproxHess = 1;
     if EstimOpt.HessEstFix == 0
-        EstimOpt.HessEstFix = 3;
+        EstimOpt.HessEstFix = 5 - 2*(EstimOpt.NumGrad == 1);
+    end
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: Analytical Hessian not available for count data models - the optimizer is given BHHH instead (EstimOpt.ApproxHess = 1), the standard errors come from EstimOpt.HessEstFix = %d \n',EstimOpt.HessEstFix)
     end
 end
 
@@ -519,23 +521,14 @@ if (isfield(EstimOpt, 'ConstVarActive') == 0 || EstimOpt.ConstVarActive == 0) &&
     OptimOpt.Hessian = 'off';
 end
 
-if EstimOpt.HessEstFix == 0 && EstimOpt.NumGrad == 1 && isequal(OptimOpt.GradObj,'on')
+if EstimOpt.NumGrad == 1 && (EstimOpt.HessEstFix == 5 || (EstimOpt.HessEstFix == 0 && isequal(OptimOpt.GradObj,'on')))
     % The Hessian retained from optimization is a finite difference of the gradient
     % the optimizer is given. With a numerical gradient that is a difference of
     % differences - standard errors 35% too small, one of them NaN, in a plain NB2
-    % example. Differentiate the log-likelihood itself instead.
+    % example. Differentiate the log-likelihood itself instead. The same for
+    % HessEstFix = 5, which needs the analytical gradient.
     if EstimOpt.Display == 1
-        cprintf(rgb('DarkOrange'), 'WARNING: Numerical gradient (EstimOpt.NumGrad = 1) - the Hessian retained from optimization is too inaccurate for standard errors, using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
-    end
-    EstimOpt.HessEstFix = 3;
-end
-
-if EstimOpt.HessEstFix == 0 && EstimOpt.ConstVarActive == 1
-    % fmincon returns the quasi-Newton approximation it built on the way, not the
-    % Hessian at the solution: the same estimates reached from two starting points
-    % came with standard errors 1.6% apart.
-    if EstimOpt.Display == 1
-        cprintf(rgb('DarkOrange'), 'WARNING: Constrained optimization (EstimOpt.ConstVarActive = 1) - the Hessian retained from optimization is only an approximation, using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
+        cprintf(rgb('DarkOrange'), 'WARNING: Numerical gradient (EstimOpt.NumGrad = 1) - its differences are too inaccurate for standard errors, using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
     end
     EstimOpt.HessEstFix = 3;
 end
@@ -549,6 +542,16 @@ catch
 end
 if iscell(HessUpdateName)
     HessUpdateName = HessUpdateName{1};
+end
+
+if EstimOpt.HessEstFix == 0 && (EstimOpt.ConstVarActive == 1 || (isequal(OptimOpt.Algorithm,'quasi-newton') && strcmpi(HessUpdateName,'lbfgs')))
+    % fmincon returns the quasi-Newton approximation it built on the way, not the
+    % Hessian at the solution: the same estimates reached from two starting points
+    % came with standard errors 1.6% apart. With L-BFGS there is none at all.
+    EstimOpt.HessEstFix = 5 - 2*(EstimOpt.NumGrad == 1);
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: Changing EstimOpt.HessEstFix from 0 to %d - the Hessian retained from the optimization gives no valid standard errors with EstimOpt.ConstVarActive = 1 or with L-BFGS \n',EstimOpt.HessEstFix)
+    end
 end
 
 if EstimOpt.Display == 1
@@ -577,6 +580,8 @@ if EstimOpt.Display == 1
                 cprintf('*Black','ex-post calculated numerically \n')
             case 4
                 cprintf('*Black','ex-post calculated analytically \n')
+            case 5
+                cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
         end
     else
         if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -595,6 +600,8 @@ if EstimOpt.Display == 1
                 cprintf('*Black','ex-post calculated numerically \n')
             case 4
                 cprintf('*Black','ex-post calculated analytically \n')
+            case 5
+                cprintf('*Black','ex-post calculated as central differences of the analytical gradient \n')
         end
     end
     fprintf('\n')
@@ -648,6 +655,8 @@ elseif EstimOpt.HessEstFix == 2
     Results.jacobian = jacobianest(@(B) INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),Results.bhat);
 elseif EstimOpt.HessEstFix == 3
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),1), Results.bhat);
+elseif EstimOpt.HessEstFix == 5
+    Results.hess = hessianFromGradient(@(B) analyticalGradient(INPUT,EstimOpt,B),Results.bhat,EstimOpt.BActive);
 end
 
 
@@ -655,7 +664,7 @@ if sum(EstimOpt.BActive == 0) > 0
     if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
         Results.jacobian = Results.jacobian(:, EstimOpt.BActive == 1);
         Results.hess = Results.jacobian'*Results.jacobian;
-    elseif EstimOpt.HessEstFix == 0 || EstimOpt.HessEstFix == 3
+    else
         Results.hess = Results.hess(EstimOpt.BActive == 1,EstimOpt.BActive == 1);
     end
     [Results.ihess, Results.HessDiagnostics] = hessianInverse(Results.hess,ModelTag);
@@ -898,6 +907,8 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
             outHessian = [outHessian,'ex-post calculated numerically'];
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
+        case 5
+            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
@@ -916,6 +927,8 @@ else
             outHessian = [outHessian,'ex-post calculated numerically'];
         case 4
             outHessian = [outHessian,'ex-post calculated analytically'];
+        case 5
+            outHessian = [outHessian,'ex-post calculated as central differences of the analytical gradient'];
     end
 end
 
@@ -981,6 +994,13 @@ if any(isConst)
     X(:,isConst) = [];
 end
 X = [ones(size(X,1),1), X];
+end
+
+
+function g = analyticalGradient(INPUT,EstimOpt,b)
+% analyticalGradient is the gradient of the objective, minus the weighted log-likelihood.
+[~,g] = LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,b);
+g = sum(INPUT.W.*g,1)';
 end
 
 

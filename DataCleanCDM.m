@@ -140,8 +140,12 @@ if isfield(EstimOpt,'NumGrad') == 0 || (EstimOpt.NumGrad ~= 0 && EstimOpt.NumGra
     EstimOpt.NumGrad = 0; % 1 for numerical gradient, 0 for analytical
 end
 
-if isfield(EstimOpt,'HessEstFix') == 0 || (EstimOpt.HessEstFix ~= 0 && EstimOpt.HessEstFix ~= 1 && EstimOpt.HessEstFix ~= 2 && EstimOpt.HessEstFix ~= 3&& EstimOpt.HessEstFix ~= 4)
-    EstimOpt.HessEstFix = 0; % 0 = use optimization Hessian, 1 = use jacobian-based (BHHH) Hessian, 2 - use high-precision jacobian-based (BHHH) Hessian 3 - use numerical Hessian
+if isfield(EstimOpt,'HessEstFix') == 0 || ~isscalar(EstimOpt.HessEstFix) || ~ismember(EstimOpt.HessEstFix,0:5)
+    % the observed Hessian evaluated anew at the estimates; all values are in the header of CDM
+    EstimOpt.HessEstFix = 5; % central differences of the analytical gradient
+    if EstimOpt.NumGrad == 1
+        EstimOpt.HessEstFix = 3; % numerical Hessian of the log-likelihood
+    end
 end
 
 if isfield(EstimOpt,'ApproxHess') == 0 || (EstimOpt.ApproxHess ~= 0 && EstimOpt.ApproxHess ~= 1)
