@@ -180,7 +180,8 @@ helps separate improvement in the indicator distribution from improvement
 in predicting trips.
 The standard second argument supplies previous results; starts are matched
 by parameter name. The older `CDM_hybrid(INPUT,EstimOpt,OptimOpt,previousFit)`
-order and two/three-argument calls remain supported. Explicit `Start` vectors
+order, two/three-argument calls and `CDM_hybrid(INPUT,Results,EstimOpt)`
+remain supported. Explicit `Start` vectors
 must match the resolved layout. Passing an earlier result does not reuse its
 likelihood on new data: any likelihood comparison evaluates the current input.
 

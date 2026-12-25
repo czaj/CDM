@@ -4,7 +4,8 @@ function Results = CDM_hybrid(INPUT,varargin)
 %   indicators jointly; OptimOpt is optional. The standard CDM calling form is
 %   R = CDM_hybrid(INPUT,Results_old,EstimOpt,OptimOpt), using the four outputs
 %   of DataCleanCDM_hybrid. Raw matrices are also accepted directly.
-%   The older (INPUT,EstimOpt,OptimOpt,Results_old) order remains supported.
+%   OptimOpt can be left out here too. The older order (INPUT,EstimOpt,OptimOpt,
+%   Results_old) remains supported.
 %   Results_old may be a previous hybrid fit or a structure containing fits.
 %
 %   INPUT.Y       n-by-1 nonnegative integer trip counts.
@@ -215,13 +216,21 @@ if numel(varargin)>3
 end
 if numel(varargin)<3
     if ~isempty(varargin), O = varargin{1}; end
-    if numel(varargin)==2, Optim = varargin{2}; end
+    if numel(varargin)==2
+        if isResult(O) || (isEstimation(varargin{2}) && ~isEstimation(O))
+            R = O; O = varargin{2}; % INPUT, Results_old, EstimOpt
+        else
+            Optim = varargin{2};
+        end
+    end
 else
     a = varargin{1}; b = varargin{2}; c = varargin{3};
     % An optimizer in argument 3 identifies the legacy order; an optimizer
     % in argument 4 identifies the standard CDM order. Numeric Display is a
     % model option; textual Display ('off', 'iter', ...) is an optimizer option.
-    legacy = isResult(c) || isOptimizer(b);
+    % Tolerances can stand in both, so a structure with model options is EstimOpt
+    % whatever tolerances it also holds.
+    legacy = isResult(c) || (isOptimizer(b) && ~isEstimation(b) && ~isOptimizer(c));
     if ~legacy && ~isResult(a) && ~isempty(a) && isstruct(a) && ...
             ~isempty(fieldnames(a)) && ~isOptimizer(c)
         legacy = isEstimation(a) && ~isEstimation(b);
@@ -244,8 +253,13 @@ yes = any(isfield(value,fields)) || (isfield(value,'Display') && ...
 end
 
 function yes = isEstimation(value)
-yes = isstruct(value) && any(isfield(value,{'NB','Truncated','LatentActive', ...
-    'NNodes','Quadrature','Display','EvaluateOnly','Start','ProjectName', ...
+yes = false;
+if ~isstruct(value), return; end
+if isfield(value,'Display') && ~isempty(value.Display) && ~ischar(value.Display) && ~isstring(value.Display)
+    yes = true; return; % optimset structures have a textual or empty Display
+end
+yes = any(isfield(value,{'NB','Truncated','LatentActive', ...
+    'NNodes','Quadrature','EvaluateOnly','Start','ProjectName', ...
     'MeaMatrix','LogSeries','LatentDistribution','ComputeHessian','SaveXLS', ...
     'SaveTxtOutput','NamesA','NamesStr','NamesLatent','NamesMea','NCategories', ...
     'NBtype','NCT','NLatent','Censored','Zinf','RobustStd','GridLimit', ...

@@ -3,7 +3,7 @@ function nFail = test_CDM_hybrid_api(verbose)
 if nargin<1, verbose=1; end
 cdm_test_paths;
 nFail = 0;
-checks = {@preparation,@callingOrders,@objectiveWrapper,@mappedStarts,@quietFit,@comparisons};
+checks = {@preparation,@callingOrders,@tolerancesInOptions,@objectiveWrapper,@mappedStarts,@quietFit,@comparisons};
 for j=1:numel(checks)
     try
         detail=checks{j}(); tag='ok';
@@ -46,6 +46,32 @@ end
 A=CDM_hybrid(I,R,O,struct()); B=CDM_hybrid(I,O,struct(),R);
 assert(A.LL==B.LL);
 detail='standard/legacy calls agree with empty, struct and optimoptions optimizers';
+end
+
+function detail=tolerancesInOptions
+% A tolerance among the model options made the standard call read EstimOpt as optimizer
+% options: a Poisson model without truncation was estimated, whatever NB and Truncated said.
+[I,O]=example;
+R=CDM_hybrid(I,O);
+T=O; T.StepTolerance=1e-6; T.OptimalityTolerance=1e-6; U=rmfield(T,'Display');
+U.SaveXLS=0; U.SaveTxtOutput=0;
+P=optimset('Display','off'); Q=optimoptions('fminunc','Display','off');
+[J,Z,F,D]=DataCleanCDM_hybrid(I,T);
+calls={{I,struct(),T,Q},{I,[],T,P},{I,R,T,Q},{I,struct('A',R),T,[]},{J,Z,F,D}, ... standard
+    {I,T,Q,R},{I,T,P,[]},{I,T,Q,struct()},{I,T,[],R}, ... older order
+    {I,struct(),T},{I,[],T},{I,R,T},{J,Z,F}, ... without optimizer options
+    {I,T,Q},{I,T,[]},{I,T}};
+for j=1:numel(calls)
+    A=CDM_hybrid(calls{j}{:});
+    assert(isequal(A.bhat,R.bhat) && A.LL==R.LL && strcmp(A.Model,R.Model),'Call form %d gives %s.',j,A.Model);
+    c=replaced(calls{j},T,U); [~,B]=evalc('CDM_hybrid(c{:})'); % the same without Display
+    assert(B.LL==R.LL && strcmp(B.Model,R.Model),'Call form %d without Display gives %s.',j,B.Model);
+end
+detail=sprintf('%d call forms with tolerances in EstimOpt give the model asked for',numel(calls));
+end
+
+function c=replaced(c,from,to)
+for q=1:numel(c), if isequaln(c{q},from), c{q}=to; end, end
 end
 
 function detail=objectiveWrapper
