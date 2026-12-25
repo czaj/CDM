@@ -215,6 +215,19 @@ if ~isempty(Rh) && isfield(Rh,'Margins')
 end
 report('hurdle marginal effects run through both parts',ok,detail);
 
+% CDM_post called with the options of the estimation: they say Truncated = 0 and Zinf = 0, the
+% hurdle has both set, and the next model may have changed them again
+ok = false; detail = '';
+try
+    Q1 = CDM_post(Rh,struct('NSim',60));
+    Q2 = CDM_post(Rh,struct('NSim',60,'NB',1,'NBtype',1,'Truncated',0,'Zinf',0,'Censored',5,'probit',1,'NVarA',2));
+    ok = isequaln(Q1.EY,Q2.EY) && isequaln(Q1.CS,Q2.CS) && isequaln(Q1.Margins,Q2.Margins) && isequaln(Q1.CountFit,Q2.CountFit);
+    detail = sprintf('E[Y] %.4f with NSim alone, %.4f with model options next to it',Q1.CS.EYmean,Q2.CS.EYmean);
+catch ME
+    detail = ME.message;
+end
+report('CDM_post keeps the model of the results',ok,detail);
+
 %% Travel cost helper
 ok = true; detail = '';
 try

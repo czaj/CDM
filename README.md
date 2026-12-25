@@ -217,7 +217,10 @@ Distance and time are doubled unless `Trip.RoundTrip = 1`. `Trip.OnSiteTime` is 
 
 ```matlab
 Results.NB = CDM_post(Results.NB);
+Results.NB = CDM_post(Results.NB,struct('NSim',5000));   % more Krinsky-Robb draws
 ```
+
+The second argument sets `NSim` (1000 draws by default), `CIlevel` (0.95), `Display` and `TC_par_index`. Other fields are ignored: the model is the one in the results.
 
 | what | detail |
 | --- | --- |

@@ -5,8 +5,9 @@ function Results = CDM_post(Results,EstimOpt)
 % Syntax:   Results = CDM_post(Results)
 %           Results = CDM_post(Results,EstimOpt)
 %
-% Results must come from CDM. Options are taken from Results.EstimOpt and can be
-% overridden by the second argument:
+% Results must come from CDM or CDM_hurdle. The model is the one in Results; these four
+% options can be set in the second argument, everything else in it is ignored (so that
+% the EstimOpt of the estimation can be passed as it is, with NSim added):
 %
 %   NSim        number of Krinsky-Robb draws (default 1e3)
 %   CIlevel     confidence level for the simulated intervals (default 0.95)
@@ -58,9 +59,14 @@ if nargin < 2 || isempty(EstimOpt)
     EstimOpt = struct();
 end
 EO = Results.EstimOpt;
-fn = fieldnames(EstimOpt);
+% Not the options of the model (NB, Truncated, Zinf, Censored, probit, ...). An EstimOpt that says
+% something else - set for the next model already, or as it was before CDM_hurdle set Truncated
+% and Zinf - used to replace them, and the results were those of another model.
+fn = {'NSim','CIlevel','Display','TC_par_index'};
 for i = 1:numel(fn)
-    EO.(fn{i}) = EstimOpt.(fn{i});
+    if isfield(EstimOpt,fn{i})
+        EO.(fn{i}) = EstimOpt.(fn{i});
+    end
 end
 if ~isfield(EO,'NSim') || isempty(EO.NSim)
     EO.NSim = 1e3;
