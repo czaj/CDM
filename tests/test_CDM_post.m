@@ -177,23 +177,52 @@ for q = 1:size(variants,1)
     report(['effects on E[Y]: ' variants{q,1}],ok,detail);
 end
 
-% At the Poisson boundary ln(alpha) has a standard error in the hundreds. Simulated with it,
-% E[Y] of an on-site sample went to infinity: surplus per person [61.6, 7e135].
+% Equations that the data hardly identify. Normal draws of ln(alpha), or of the index of the inflation
+% equation, with a standard error of 2, 10 or 1000 range over many orders of magnitude, and with them E[Y]:
+% surplus per person of an on-site sample [61.6, 7e135]. The covariance matrices are the
+% inverted information matrices of the models at the parameters below.
 ok = false; detail = '';
 try
     Eb1 = mergeOpt(Em,struct('Truncated',2,'Params',4)); Eb2 = mergeOpt(Eb1,struct('NB',1,'NVarNB',1,'Params',5));
     INb = struct('Y',mod((1:m)',5)+1,'Xa',Xm,'Xnb',zeros(m,0),'Xzinf',zeros(m,0),'W',ones(m,1));
     Vb = diag([4e-3,4e-6,4e-4,4e-3]);
     Rb1 = CDM_post(struct('bhat',bA,'ihess',Vb,'EstimOpt',Eb1,'INPUT',INb),struct('NSim',2000));
-    INb.Xnb = ones(m,1);
-    Rb2 = CDM_post(struct('bhat',[bA;-14.8],'ihess',blkdiag(Vb,431^2),'EstimOpt',Eb2,'INPUT',INb),struct('NSim',2000));
-    ok = all(abs(Rb2.CS.PerPerson([1 3 5])./Rb1.CS.PerPerson([1 3 5])-1) < 0.05) && ...
-        all(abs(Rb2.Margins.AME(2:4,2)./Rb1.Margins.AME(2:4,2)-1) < 0.15);
-    detail = sprintf('surplus per person [%.1f, %.1f], Poisson [%.1f, %.1f]',Rb2.CS.PerPerson([3 5]),Rb1.CS.PerPerson([3 5]));
+    INb.Xnb = ones(m,1); far = zeros(2,3); sLn = [431,8,2.5]; gLn = [-14.8,-5.8,-4.8];
+    for q = 1:3 % next to the Poisson boundary the intervals are those of the Poisson model
+        Rb2 = CDM_post(struct('bhat',[bA;gLn(q)],'ihess',blkdiag(Vb,sLn(q)^2),'EstimOpt',Eb2,'INPUT',INb),struct('NSim',2000));
+        far(1,q) = max(abs(Rb2.CS.PerPerson([1 3 5])./Rb1.CS.PerPerson([1 3 5])-1));
+        far(2,q) = max(abs(Rb2.Margins.AME(2:4,2)./Rb1.Margins.AME(2:4,2)-1));
+    end
+    ok = all(far(1,:) < 0.05) && all(far(2,:) < 0.15);
+    detail = sprintf('surplus per person within %.1f%% of the Poisson interval, s.e. within %.0f%%',100*max(far(1,:)),100*max(far(2,:)));
 catch ME
     detail = ME.message;
 end
 report('intervals of an NB model at the Poisson boundary',ok,detail);
+
+ok = false; detail = '';
+try
+    % the log-series limit: only alpha*lambda is identified, the constant and ln(alpha) move in opposite directions
+    Eb3 = mergeOpt(Eb2,struct('Truncated',1)); w = [1;0;0;0;-1];
+    Vl = blkdiag(Vb,1e-4)+12^2*(w*w');
+    Rl = CDM_post(struct('bhat',[bA-[9;0;0;0];9],'ihess',Vl,'EstimOpt',Eb3,'INPUT',INb),struct('NSim',2000));
+    relS = Rl.CS.PerPerson([3 5])/Rl.CS.PerPerson(1);
+    % zero inflation without an excess of zeros: q = 0.003 with a standard error of 0.012
+    Ez1 = mergeOpt(Em,struct('Zinf',1,'NVarZinf',1,'Params',5)); Ez0 = mergeOpt(Em,struct('Params',4));
+    INz = struct('Y',mod((1:m)',5),'Xa',Xm,'Xnb',zeros(m,0),'Xzinf',ones(m,1),'W',ones(m,1));
+    Rz1 = CDM_post(struct('bhat',[bA;-5.8],'ihess',blkdiag(Vb,4^2),'EstimOpt',Ez1,'INPUT',INz),struct('NSim',2000));
+    Rz0 = CDM_post(struct('bhat',bA,'ihess',Vb,'EstimOpt',Ez0,'INPUT',setfield(INz,'Xzinf',zeros(m,0))),struct('NSim',2000)); %#ok<SFLD>
+    relZ = max(abs(Rz1.CS.PerPerson([3 5])./Rz0.CS.PerPerson([3 5])-1));
+    % a dispersion that is identified takes part in the draws as before
+    Vo = blkdiag(Vb,0.3^2); Ro = CDM_post(struct('bhat',[bA;-0.7],'ihess',Vo,'EstimOpt',Eb2,'INPUT',INb),struct('NSim',2000));
+    s0 = rng; rng(2000+20260829,'twister'); B = [bA;-0.7]+chol(Vo,'lower')*randn(5,2000); rng(s0);
+    own = quantile(mean(1+exp(Xm*B(1:4,:)).*(1+exp(B(5,:))),1)./(-B(2,:)),[0.025 0.975]);
+    ok = relS(1) > 0.8 && relS(2) < 1.3 && relZ < 0.05 && max(abs(Ro.CS.PerPerson([3 5])./own-1)) < 1e-10;
+    detail = sprintf('log-series: %.2f to %.2f of the estimate; no excess of zeros: within %.1f%% of the Poisson interval',relS,100*relZ);
+catch ME
+    detail = ME.message;
+end
+report('intervals with a hardly identified equation',ok,detail);
 
 %% Consumer surplus recovered on simulated data
 rng(777)

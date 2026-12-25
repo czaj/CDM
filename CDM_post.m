@@ -56,7 +56,10 @@ function Results = CDM_post(Results,EstimOpt)
 % Consumer surplus per trip is -1/beta_tc (Hellerstein and Mendelsohn 1993). Per
 % person it is E[Y]/(-beta_tc), where E[Y] follows the sampling scheme - see
 % CDM_EY. Krinsky-Robb intervals are reported alongside the delta method because
-% the delta method is unreliable for a ratio whose denominator is estimated.
+% the delta method is unreliable for a ratio whose denominator is estimated. In the draws an
+% equation that the data hardly identify is held at its estimate: the dispersion of a truncated
+% model, or the zero inflation, when the standard error of ln(theta), or ln(q), is above one for
+% the average observation. The simpler model is worth a test then (CDM_compare).
 %
 % See also CDM, CDM_EY, CDM_compare
 %
@@ -110,16 +113,30 @@ rng(EO.NSim + 20260829,'twister');
 V = Results.ihess;
 V(~isfinite(V)) = 0;
 V = (V+V')/2;
-if EO.NB == 1 && EO.Truncated > 0
-    % A Negative Binomial model of counts without overdispersion ends at the Poisson boundary.
-    % ln(alpha) then has a standard error in the hundreds, or none, and draws with it would send
-    % E[Y] of a truncated model to infinity. It is held at its estimate: the model is Poisson.
-    kNB = EO.NVarA+(1:EO.NVarNB);
-    varLnAlpha = sum((IN.Xnb*V(kNB,kNB)).*IN.Xnb,2);
-    if min(varLnAlpha) > 10^2
-        kNB = [kNB,kNB(end)+(1:isequal(EO.NBtype,3))]; % the power P of NB-P goes with it
-        V(kNB,:) = 0; V(:,kNB) = 0;
+% Normal draws of ln(theta), and of the index of the inflation equation, make sense while their
+% standard errors are small. The dispersion is hardly identified next to the Poisson boundary
+% (counts without overdispersion) and in the log-series limit of a truncated sample with a long
+% tail, the inflation probability q when there is no excess of zeros. The draws then range over
+% many orders of magnitude (q: from zero to one), and with them E[Y] - which the data determine
+% all the same. Such an equation is held at its estimate, see holdUnidentified.
+if EO.NB == 1 && EO.Truncated > 0 % otherwise E[Y] does not depend on the dispersion
+    k = EO.NVarA+(1:EO.NVarNB);
+    G = IN.Xnb; % gradient of -ln(theta)
+    if isequal(EO.NBtype,3) % theta = lambda^(2-P)/alpha, the power P follows ln(alpha)
+        k = [k,k(end)+1];
+        G = [G,IN.Xa*b(1:EO.NVarA)];
     end
+    V = holdUnidentified(V,k,G,W);
+end
+if EO.Zinf == 1
+    k = numel(b)-EO.NVarZinf+1:numel(b);
+    v = IN.Xzinf*b(k);
+    if isfield(EO,'probit') && EO.probit == 1
+        G = sqrt(2/pi)./erfcx(-v/sqrt(2)).*IN.Xzinf; % gradient of ln(q)
+    else
+        G = 1./(1+exp(v)).*IN.Xzinf;
+    end
+    V = holdUnidentified(V,k,G,W);
 end
 [L,p] = chol(V,'lower');
 if p ~= 0
@@ -355,4 +372,21 @@ dx = x-mean(x);
 dX = X-mean(X,1);
 c = (dx'*dX)/(dx'*dx);
 c(max(abs(dX-dx*c),[],1) > 1e-6*max(abs(dX),[],1)) = 0;
+end
+
+
+function V = holdUnidentified(V,k,G,W)
+% holdUnidentified holds the parameters k of one equation at their estimates in the draws when
+% ln(theta), or ln(q), has a standard error above one for the average observation: theta or q
+% itself is then smaller than its standard error. The other parameters keep their covariance
+% given these. G is the gradient of ln(theta) or ln(q) with respect to the parameters k. (A
+% negative variance, from a Hessian that is not positive definite, counts by its size.)
+if ~(W'*sqrt(abs(sum((G*V(k,k)).*G,2))) > 1)
+    return
+end
+others = setdiff(1:size(V,1),k);
+V(others,others) = V(others,others) - V(others,k)*pinv(V(k,k))*V(k,others);
+V(k,:) = 0;
+V(:,k) = 0;
+V = (V+V')/2;
 end
