@@ -29,7 +29,11 @@ function [INPUT, Results, EstimOpt, OptimOpt] = DataCleanCDM(INPUT,EstimOpt)
 if ~isfield(EstimOpt,'NP') || isempty(EstimOpt.NP) || ~isfield(EstimOpt,'NCT') || isempty(EstimOpt.NCT)
     error('CDM:SampleSize','EstimOpt.NP (number of respondents) and EstimOpt.NCT (observations per respondent) are required - for a cross-section set EstimOpt.NCT = 1 and EstimOpt.NP = size(INPUT.Y,1)')
 end
-if size(INPUT.Y,1) ~= EstimOpt.NCT*EstimOpt.NP
+% INPUT and EstimOpt of an earlier call, for the next model: the incomplete observations of a
+% panel are gone, and NCTMiss says how many of the NCT each respondent has left.
+cleaned = isfield(EstimOpt,'NCTMiss') && numel(EstimOpt.NCTMiss) == EstimOpt.NP && size(INPUT.Y,1) < EstimOpt.NCT*EstimOpt.NP && ...
+    sum(EstimOpt.NCTMiss) == size(INPUT.Y,1) && ~(isfield(INPUT,'MissingInd') && any(INPUT.MissingInd(:)));
+if ~cleaned && size(INPUT.Y,1) ~= EstimOpt.NCT*EstimOpt.NP
     error('CDM:SampleSize','INPUT.Y has %d rows, but EstimOpt.NCT*EstimOpt.NP = %d*%d = %d',size(INPUT.Y,1),EstimOpt.NCT,EstimOpt.NP,EstimOpt.NCT*EstimOpt.NP)
 end
 if size(INPUT.Xa,1) ~= size(INPUT.Y,1)
@@ -99,7 +103,7 @@ if any(INPUT.MissingInd)
             INPUT.(INPUT_fields{i}) = tmp(keepRows,:);
         end
     end
-else
+elseif ~cleaned
     EstimOpt.NCTMiss = EstimOpt.NCT*ones(EstimOpt.NP,1);
 end
 

@@ -1008,6 +1008,31 @@ end
 report('A35','ApproxHess = 0 is not labelled analytical',ok,false,detail);
 
 
+%% A36 - DataCleanCDM called again on a panel that it has cleaned
+% For the next model family, as README.md prescribes. With some observations of a respondent
+% missing it stopped with CDM:SampleSize.
+ok = true; detail = '';
+try
+    nResp = n/4; miss = zeros(n,1); miss(1:9:n) = 1; miss(5:8) = 1; % one respondent without any observation
+    IN0 = struct('Xa',Xa,'Y',nbinrnd(2,2./(2+Lam)),'W',unifrnd(0.5,1.5,nResp,1),'MissingInd',miss);
+    EO0 = struct('NP',nResp,'NCT',4,'Display',0);
+    [~,IN1,~,EO1] = evalc('cdm_test_clean(IN0,EO0)'); % Poisson first
+    EO1.NB = 1; EO0.NB = 1;
+    [~,IN2,Res2,EO2,OO2] = evalc('cdm_test_clean(IN1,EO1)'); % the same data for an NB model
+    [~,INr,Resr,EOr,OOr] = evalc('cdm_test_clean(IN0,EO0)'); % ... from the raw data
+    B_backup = []; Ra = CDM(IN2,Res2,EO2,quietOptim(OO2));
+    B_backup = []; Rb = CDM(INr,Resr,EOr,quietOptim(OOr));
+    EOw = EO2; EOw.NP = nResp; idS = 'accepted'; % a wrong number of respondents is still refused
+    try, evalc('cdm_test_clean(IN2,EOw)'); catch ME, idS = ME.identifier; end
+    ok = isequal(EO2.NCTMiss,EOr.NCTMiss) && EO2.NP == nResp-1 && isequal(Ra.bhat,Rb.bhat) && isequal(Ra.std,Rb.std) && ...
+        isequaln(Ra.stats,Rb.stats) && strcmp(idS,'CDM:SampleSize');
+    detail = sprintf('second call: LL %.4f, on the raw data %.4f; wrong NP: %s',Ra.LL,Rb.LL,idS);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A36','DataCleanCDM on a panel it has cleaned',ok,false,detail);
+
+
 %% A32 - the same with right-censored counts
 % The probability of the censored cell came from betainc, whose small errors at a large theta
 % filled the row of ln(alpha) in the Hessian: standard errors of beta off by up to 90 percent in
