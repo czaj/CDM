@@ -1384,6 +1384,33 @@ end
 report('A44','B_backup of an earlier estimation only on request',ok,false,detail);
 
 
+%% A45 - variables in large units, also with the hessianFromGradient of an older Tools
+% Its step, about 6e-6, is too long for the coefficient of a variable with values of 1e5 and more:
+% the default standard errors were 10% off and useless, without a message.
+ok = true; detail = '';
+try
+    old = tempname; mkdir(old); fid = fopen(fullfile(old,'hessianFromGradient.m'),'w'); % the function of Tools before 2026-12-25
+    fprintf(fid,'%s\n','function H = hessianFromGradient(g,b,active)','b = b(:); n = numel(b); H = zeros(n);', ...
+        'for j = find(active(:) ~= 0)'', s = eps^(1/3)*max(abs(b(j)),1); p = b; q = b; p(j) = b(j)+s; q(j) = b(j)-s; H(:,j) = (g(p)-g(q))/(p(j)-q(j)); end','H = (H+H'')/2;','end');
+    fclose(fid); w0 = warning; warning('off','all'); inFront = onCleanup(@() afterA45(old,w0)); rel = zeros(2,3);
+    for older = 1:2
+        if older == 2, addpath(old); clear hessianFromGradient, end
+        for q = 1:3
+            unit = 10^(q+2)*10; Xu = [Xa(:,1),Xa(:,2)*unit]; INb = struct('Xa',Xu,'Y',poissrnd(Lam)); % 1e4, 1e5, 1e6
+            [IN,Res,EO,OO] = cdm_test_clean(INb,struct('NP',n,'NCT',1,'Display',0,'StepTolerance',1e-12));
+            B_backup = []; R = CDM(IN,Res,EO,quietOptim(OO)); D = diag([1,1/unit]); H = Xu'*(Xu.*exp(Xu*R.bhat));
+            rel(older,q) = max(abs(R.std./(D*sqrt(diag(inv(D*H*D))))-1));
+        end
+    end
+    clear inFront
+    ok = all(rel(:) < 1e-5);
+    detail = sprintf('distance from the analytical Hessian, units of 1e4, 1e5, 1e6: %.1g, %.1g, %.1g, with the older hessianFromGradient %.1g, %.1g, %.1g',rel');
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A45','default standard errors, variables in large units',ok,false,detail);
+
+
 if verbose
     fprintf('test_CDM_options: %d passed, %d known issues, %d failed\n',nPass,nKnown,nFail);
     if nFail == 0
@@ -1397,6 +1424,12 @@ function OptimOpt = quietOptim(OptimOpt)
 OptimOpt.Display = 'off';
 OptimOpt.OutputFcn = [];
 OptimOpt.Diagnostics = 'off';
+end
+
+
+function afterA45(folder,warnings)
+rmpath(folder); [~,~] = rmdir(folder,'s'); clear hessianFromGradient
+warning(warnings);
 end
 
 

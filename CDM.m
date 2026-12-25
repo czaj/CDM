@@ -684,7 +684,12 @@ if EstimOpt.HessEstFix == 1 || EstimOpt.HessEstFix == 2
 elseif EstimOpt.HessEstFix == 3
     Results.hess = hessian(@(B) sum(INPUT.W.*LL_CDM(INPUT.Y,INPUT.Xa,INPUT.Xnb,INPUT.Xzinf,EstimOpt,B),1), Results.bhat);
 elseif EstimOpt.HessEstFix == 5
-    Results.hess = hessianFromGradient(@(B) analyticalGradient(INPUT,EstimOpt,B),Results.bhat,EstimOpt.BActive);
+    % The coefficients of variables with values in the thousands or more are differenced in units in
+    % which these values are at most 1. The step of hessianFromGradient in Tools before 2026-12-25 is
+    % too long for them: standard errors up to 10% off with values of about 1e5, useless with 1e6.
+    unit = [max(abs(INPUT.Xa),[],1),max(abs(INPUT.Xnb),[],1),ones(1,EstimOpt.NVarNBP),max(abs(INPUT.Xzinf),[],1)]';
+    unit(unit < 1e3) = 1;
+    Results.hess = unit.*hessianFromGradient(@(B) analyticalGradient(INPUT,EstimOpt,B./unit)./unit,Results.bhat.*unit,EstimOpt.BActive).*unit';
 end
 
 

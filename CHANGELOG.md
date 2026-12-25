@@ -91,7 +91,7 @@ Values that you set yourself are kept.
 
 - README: batch runs, output files, all options, required toolboxes; the options and results of `CDM_post`; the citation link of Englin and Shonkwiler (1995). HYBRID.md: how to check the quadrature and release the standard errors of a table. AGENTS.md: rules and a complete example for AI coding agents.
 - `CDM_demo` saves one workbook per model.
-- Tests: 245 checks (128 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
+- Tests: 246 checks (128 before), in a temporary folder; `tests/run_CDM_tests.m` runs them all.
 
 ## 1.0.0 (12 December 2026)
 
