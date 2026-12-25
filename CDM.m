@@ -56,7 +56,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %
 % Parameters options:
 %   BActive = vector of 1s; set an element to 0 to constrain that parameter to
-%     its initial value
+%     its initial value, supplied in Results_old.<model>.b0 (e.g. Results_old.NB.b0,
+%     one value per parameter)
 %   ConstVarActive = 0; set to 1 to use constrained optimization
 %
 % Modelling options from DataCleanCDM:
@@ -406,6 +407,11 @@ if isfield(Results_old,ModelTag) && isfield(Results_old.(ModelTag),'b0') % start
        if EstimOpt.Display == 1
             disp('WARNING: Incorrect no. of starting values or model specification')
             disp(['Number of values in Results_old.',b0source,'.b0_old different from number of parameters for estimation'])
+       end
+       if isfield(EstimOpt,'BActive') && any(EstimOpt.BActive(:) == 0) % another restriction than the one asked for
+            warning('CDM:StartingValues',['%s: Results_old.%s.b0 has %d value(s) for %d parameters and is not used - ', ...
+                'the parameters with EstimOpt.BActive = 0 are held at other starting values than those supplied.'], ...
+                ModelTag,b0source,numel(Results_old.(b0source).b0_old),NParams)
        end
        Results_old.(b0source) = rmfield(Results_old.(b0source),'b0_old');
     else

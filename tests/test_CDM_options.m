@@ -960,6 +960,29 @@ end
 report('A33','travel cost not guessed from names that do not fit',ok,false,detail);
 
 
+%% A34 - BActive with starting values of the wrong length
+% They are dropped, and the parameter is held at another value than the one supplied
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = poissrnd(Lam); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0; EstimOpt.BActive = [1 0];
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    ids = cell(1,2); held = zeros(1,2); starts = {[1;-0.5;0],[1;-0.5]};
+    w0 = warning('off','CDM:StartingValues');
+    for q = 1:2
+        B_backup = []; lastwarn(''); Res.POISS.b0 = starts{q};
+        R = CDM(IN,Res,EO,quietOptim(OO)); [~,ids{q}] = lastwarn; held(q) = R.bhat(2);
+    end
+    warning(w0);
+    ok = strcmp(ids{1},'CDM:StartingValues') && isempty(ids{2}) && held(2) == -0.5;
+    detail = sprintf('three values for two parameters: held at %.3f, %s; two values: held at %.3f',held(1),ids{1},held(2));
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A34','a held parameter whose starting value is dropped',ok,false,detail);
+
+
 %% A32 - the same with right-censored counts
 % The probability of the censored cell came from betainc, whose small errors at a large theta
 % filled the row of ln(alpha) in the Hessian: standard errors of beta off by up to 90 percent in
