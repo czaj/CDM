@@ -130,7 +130,7 @@ These are shared with the [`DCE`](https://github.com/czaj/DCE) package and behav
 | --- | --- |
 | `NumGrad` | 0 = analytical gradient (default), 1 = numerical (the standard errors then come from a numerical Hessian, `HessEstFix = 3`) |
 | `HessEstFix` | 0 = the Hessian at the solution returned by the optimizer, i.e. the observed Hessian by finite differences of the analytical gradient (default; with `OptimOpt.Algorithm = 'trust-region'` and a user-supplied Hessian it is BHHH, as the output says), 1 = BHHH, 2 = high-precision BHHH, 3 = numerical, 4 = analytical (not derived for count models — falls back to 3) |
-| `ApproxHess` | 1 for a BHHH approximation of the user-supplied Hessian |
+| `ApproxHess` | 1 (default) for a BHHH approximation of the user-supplied Hessian, used when `OptimOpt.Algorithm = 'trust-region'` and `OptimOpt.Hessian = 'user-supplied'`; 0 for an analytical one is not derived for count models — the optimizer then gets BHHH as well, and the standard errors come from a numerical Hessian |
 | `RobustStd` | 1 for sandwich (robust) standard errors |
 | `RealMin` | kept for older scripts, no effect on the results any more: it put a floor under the probability of the censored cell, which is now computed in logs where it would underflow |
 | `BActive` | vector of ones; 0 holds that parameter at its starting value (supply starting values as `Results.<model>.b0`, e.g. `Results.NB.b0`) |

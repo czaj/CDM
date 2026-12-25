@@ -983,6 +983,31 @@ end
 report('A34','a held parameter whose starting value is dropped',ok,false,detail);
 
 
+%% A35 - ApproxHess = 0, an analytical Hessian for trust-region
+% There is none for count models: the optimizer got BHHH, and its standard errors were
+% printed as "user-supplied, analytical". On overdispersed counts they are half of the others.
+ok = true; detail = '';
+try
+    clear INPUT EstimOpt
+    INPUT.Xa = Xa; INPUT.Y = nbinrnd(1,1./(1+Lam)); INPUT.MissingInd = zeros(n,1);
+    EstimOpt.NP = n; EstimOpt.NCT = 1; EstimOpt.Display = 0;
+    [IN,Res,EO,OO] = cdm_test_clean(INPUT,EstimOpt);
+    w0 = warning('off','hessianDiagnostics:InformationMatrixEquality');
+    B_backup = []; Rq = CDM(IN,Res,EO,quietOptim(OO));
+    OOt = quietOptim(OO); OOt.Algorithm = 'trust-region'; OOt.Hessian = 'user-supplied';
+    EO.Display = 1; EO.ApproxHess = 0; B_backup = [];
+    [txt,Rt] = evalc('CDM(IN,Res,EO,OOt)');
+    warning(w0);
+    row = Rt.R_out{find(strcmp(Rt.R_out(:,1),'Hessian'),1),2};
+    rel = max(abs(Rt.std./Rq.std-1));
+    ok = rel < 1e-3 && contains(row,'BHHH') && contains(row,'numerically') && ~contains(row,'analytical') && contains(txt,'Analytical Hessian not available');
+    detail = sprintf('s.e. within %.1g of the default ones, labelled "%s"',rel,row);
+catch ME
+    ok = false; detail = ME.message;
+end
+report('A35','ApproxHess = 0 is not labelled analytical',ok,false,detail);
+
+
 %% A32 - the same with right-censored counts
 % The probability of the censored cell came from betainc, whose small errors at a large theta
 % filled the row of ln(alpha) in the Hessian: standard errors of beta off by up to 90 percent in

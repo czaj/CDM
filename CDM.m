@@ -61,7 +61,8 @@ function Results = CDM(INPUT,Results_old,EstimOpt,OptimOpt)
 %   ConstVarActive = 0; set to 1 to use constrained optimization
 %
 % Modelling options from DataCleanCDM:
-%   ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical
+%   ApproxHess = 1; for user supplied hessians, 1 for BHHH, 0 for analytical (not derived
+%     for count models - falls back to BHHH, with standard errors from a numerical Hessian)
 %   RobustStd = 0; by default not using robust standard errors, set to 1 to use them
 %   NumGrad = 0; uses analytical gradient in calculations, set to 1 for numerical gradient
 %   RealMin = 0; kept for older scripts - the floor it put under the probability of the
@@ -298,6 +299,18 @@ if isfield(EstimOpt,'HessEstFix') && EstimOpt.HessEstFix == 4 % analytical Hessi
         cprintf(rgb('DarkOrange'), 'WARNING: Analytical Hessian not available for count data models - using numerical Hessian instead (EstimOpt.HessEstFix = 3) \n')
     end
     EstimOpt.HessEstFix = 3;
+end
+
+if isfield(EstimOpt,'ApproxHess') && EstimOpt.ApproxHess == 0 && isequal(OptimOpt.Hessian,'user-supplied') && ~isequal(OptimOpt.Algorithm,'quasi-newton')
+    % The same Hessian, asked for as the user-supplied one of the optimizer. LL_CDM_MATlike
+    % returns BHHH whatever ApproxHess says; its standard errors were labelled analytical.
+    if EstimOpt.Display == 1
+        cprintf(rgb('DarkOrange'), 'WARNING: Analytical Hessian not available for count data models - the optimizer is given BHHH instead (EstimOpt.ApproxHess = 1), the standard errors come from a numerical Hessian (EstimOpt.HessEstFix = 3) \n')
+    end
+    EstimOpt.ApproxHess = 1;
+    if EstimOpt.HessEstFix == 0
+        EstimOpt.HessEstFix = 3;
+    end
 end
 
 % dependent variable
@@ -887,11 +900,7 @@ if isequal(OptimOpt.Algorithm,'quasi-newton')
     end
 else
     if strcmp(OptimOpt.Hessian,'user-supplied')
-        if EstimOpt.ApproxHess == 1
-            outHessian = 'user-supplied, BHHH, ';
-        else
-            outHessian = 'user-supplied, analytical, ';
-        end
+        outHessian = 'user-supplied, BHHH, ';
     else
         outHessian = ['built-in, ',num2str(HessUpdateName),', '];
     end
