@@ -58,10 +58,6 @@ Y = INPUT.Y(:);
 d = double(Y > 0); % participation indicator
 n = numel(Y);
 
-% Same design screen as CDM - the count part of a hurdle model reads its
-% consumer surplus from one coefficient in exactly the same way.
-DesignCheck = CDM_checkdesign(INPUT,EstimOpt);
-
 if isfield(INPUT,'Xh') && ~isempty(INPUT.Xh)
     Xh = INPUT.Xh;
 else
@@ -71,6 +67,15 @@ isConst = all(Xh == Xh(1,:),1);
 Xh(:,isConst) = [];
 Xh = [ones(n,1),Xh]; % the package owns the constant, as it does for Xnb and Xzinf
 NVarH = size(Xh,2);
+
+% Same design screen as CDM - the count part of a hurdle model reads its
+% consumer surplus from one coefficient in exactly the same way - and the
+% participation equation, with its constant.
+EstimOptC = EstimOpt;
+if isfield(EstimOpt,'NamesH') && ~isempty(EstimOpt.NamesH) && numel(cellstr(string(EstimOpt.NamesH))) == NVarH-1
+    EstimOptC.NamesH = [{'Cons'};reshape(cellstr(string(EstimOpt.NamesH)),[],1)];
+end
+DesignCheck = CDM_checkdesign(INPUT,EstimOptC,Xh);
 
 % Respondents: with NCT > 1 a respondent has several rows, and DataCleanCDM leaves one
 % weight per respondent (cf. CDM)
@@ -137,6 +142,7 @@ end
 ihessH = T*ihessH*T';
 Results.Binary.ihess = (ihessH+ihessH')/2;
 Results.Binary.std = sqrt(diag(Results.Binary.ihess));
+Results.Binary.std(imag(Results.Binary.std) ~= 0) = NaN; % as in CDM: no standard error from a negative variance
 Results.Binary.probit = useProbit;
 
 %% Part two - trips, conditional on participating

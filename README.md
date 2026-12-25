@@ -240,7 +240,7 @@ Poisson is Negative Binomial with α = 0, which sits on the boundary of the para
 
 ## Before it estimates anything
 
-`CDM` and `CDM_hurdle` screen the explanatory variables through `CDM_checkdesign` before estimating. A rank-deficient design is refused, the columns responsible are named, and the condition index and the variance inflation factor of the travel cost parameter are reported when they are large enough to matter.
+`CDM` and `CDM_hurdle` screen the explanatory variables of every equation through `CDM_checkdesign` before estimating (for the participation equation of a hurdle model: `Xh` with the constant that `CDM_hurdle` adds). A rank-deficient design is refused, the columns responsible are named, and the condition index and the variance inflation factor of the travel cost parameter are reported when they are large enough to matter.
 
 This is not fussiness. A collinear design does not stop a count model from converging — the log-likelihood is the log-likelihood of the same fitted model and the fit statistics are right — but the optimiser splits the shared direction between the collinear columns arbitrarily, and consumer surplus is −1/β read from one of them. Duplicating the travel cost column in an otherwise sound design leaves the log-likelihood identical to three decimals and changes the reported surplus from 1.567 to 47.978. Near-duplication is worse, because it does not even produce the `NaN` standard error that exact duplication does: at r = 0.999 the same surplus comes out as 0.035. Nothing downstream noticed, because nothing downstream had any way to.
 

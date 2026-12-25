@@ -495,6 +495,33 @@ catch ME
 end
 report('hurdle participation with a covariate in the thousands',ok,detail);
 
+%% Hurdle with a collinear participation equation
+% A complete set of dummies next to the constant that CDM_hurdle adds was estimated all the
+% same, with standard errors of zero, in the hundreds or complex.
+ok = false; detail = '';
+try
+    region = double(repmat((1:4)',n/4,1) == 1:4);
+    designs = {struct('Xa',Xa,'Xh',[Xa(:,2),region]),struct('Xa',[region,Xa(:,2:3)]),struct('Xa',Xa,'Xh',[Xa(:,2),region(:,2:4)])};
+    ids = {'accepted','accepted','accepted'}; txt = '';
+    for q = 1:3 % in Xh; in the default Xh, for an Xa without a constant; one dummy left out
+        B_backup = []; IN = designs{q}; IN.Y = Yh;
+        EO = struct('NP',n,'NCT',1,'Display',0,'TC_par_index',5-3*(q ~= 2),'NamesH',{{'Travel cost','North','South','East','West'}});
+        [IN,Res,EO,OO] = cdm_test_clean(IN,EO);
+        OO.Display = 'off'; OO.OutputFcn = [];
+        try
+            Rq = CDM_hurdle(IN,Res,EO,OO);
+        catch ME
+            ids{q} = ME.identifier; if q == 1, txt = ME.message; end
+        end
+    end
+    ok = all(strcmp(ids(1:2),'CDM:RankDeficientDesign')) && strcmp(ids{3},'accepted') && contains(txt,'CDM_hurdle adds') && ...
+        any(cellfun(@(x) contains(txt,x),{'Cons','North','South','East','West'})) && isreal(Rq.std) && isfield(Rq.DesignCheck,'Xh');
+    detail = sprintf('in Xh: %s, in the default Xh: %s, one dummy left out: %s',ids{:});
+catch ME
+    detail = ME.message;
+end
+report('hurdle refuses a collinear participation equation',ok,detail);
+
 %% Hurdle with a parameter held fixed
 % it is not estimated: not counted in k (AIC, BIC) and without a standard error
 ok = false; detail = '';

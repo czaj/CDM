@@ -1,7 +1,8 @@
-function Report = CDM_checkdesign(INPUT,EstimOpt)
+function Report = CDM_checkdesign(INPUT,EstimOpt,Xh)
 % CDM_checkdesign screens the explanatory variables before estimation.
 %
 % Syntax:   Report = CDM_checkdesign(INPUT,EstimOpt)
+%           Report = CDM_checkdesign(INPUT,EstimOpt,Xh)
 %
 % Called by CDM and CDM_hurdle. There is normally no reason to call it directly,
 % but it is a separate function so that it can be tested and so that a user who
@@ -48,6 +49,11 @@ function Report = CDM_checkdesign(INPUT,EstimOpt)
 %   Xnb, Xzinf      The same rank and conditioning checks, since a collinear
 %                   overdispersion or inflation equation breaks in the same way.
 %
+%   Xh              The participation equation of a hurdle model. CDM_hurdle hands
+%                   over the matrix it estimates with: the constant, which it adds
+%                   itself, and INPUT.Xh or, without it, INPUT.Xa. A complete set
+%                   of dummies is therefore collinear here.
+%
 % RETURNS  a struct with one field per design matrix, each holding the rank, the
 % number of columns, the condition index and the names of any dependent columns,
 % plus tcVIF for the travel cost parameter. Nothing is printed when
@@ -76,6 +82,10 @@ Report = struct();
 blocks = {'Xa','NamesA','count equation'; ...
           'Xnb','NamesNB','overdispersion equation'; ...
           'Xzinf','NamesZinf','zero-inflation equation'};
+if nargin > 2 % not INPUT.Xh, which an ordinary model may carry along
+    INPUT.Xh = Xh;
+    blocks(end+1,:) = {'Xh','NamesH','participation equation'};
+end
 
 for b = 1:size(blocks,1)
     fld = blocks{b,1};
@@ -90,7 +100,11 @@ for b = 1:size(blocks,1)
             fld, sum(~isfinite(X(:))), numel(X))
     end
 
-    R = local_one(X, names, fld, blocks{b,3}, Display, EstimOpt.AllowRankDeficient);
+    label = fld;
+    if strcmp(fld,'Xh')
+        label = 'Xh (the default is INPUT.Xa), with the constant that CDM_hurdle adds,';
+    end
+    R = local_one(X, names, label, blocks{b,3}, Display, EstimOpt.AllowRankDeficient);
     Report.(fld) = R;
 end
 
