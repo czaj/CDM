@@ -204,6 +204,17 @@ if ~isempty(Rh)
 end
 report('hurdle post-estimation predicts the zeros',ok,detail);
 
+% the participation equation holds the same variables by default, and the effect of a variable
+% on E[Y] = P*E[Y|Y>0] runs through both parts
+ok = false; detail = '';
+if ~isempty(Rh) && isfield(Rh,'Margins')
+    eyHurdle = @(X) exp(X*Rh.Count.bhat)./(-expm1(-exp(X*Rh.Count.bhat)))./(1+exp(-X*Rh.Binary.bhat));
+    own = [mean(eyHurdle(Xa+[0 1e-4 0])-eyHurdle(Xa-[0 1e-4 0]));mean(eyHurdle(Xa+[0 0 1e-4])-eyHurdle(Xa-[0 0 1e-4]))]/2e-4;
+    ok = max(abs(Rh.Margins.AME(2:3,1)./own-1)) < 1e-6;
+    detail = sprintf('travel cost %.4f (own %.4f), income %.4f (%.4f)',Rh.Margins.AME(2,1),own(1),Rh.Margins.AME(3,1),own(2));
+end
+report('hurdle marginal effects run through both parts',ok,detail);
+
 %% Travel cost helper
 ok = true; detail = '';
 try

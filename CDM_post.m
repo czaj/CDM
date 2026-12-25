@@ -23,11 +23,24 @@ function Results = CDM_post(Results,EstimOpt)
 %                 CS.PerTripFieller [lower, upper], the interval on beta inverted
 %                 CS.EYmean, CS.EYsim  mean E[Y] and its [lower, median, upper]
 %               lower, median and upper are Krinsky-Robb quantiles at CIlevel
-%   Margins     average marginal effects on E[Y] and elasticities, with
-%               Krinsky-Robb standard errors: Margins.AME and Margins.Elasticity
-%               are [value, s.e.] per column of Xa, Margins.Names the labels
+%   Margins     effects on E[Y] averaged over the sample, with Krinsky-Robb standard
+%               errors: [value, s.e.] per column of Xa, Margins.Names the labels
+%                 Margins.AME         the derivative dE[Y]/dx
+%                 Margins.Elasticity  the elasticity of E[Y], for positive variables
+%                 Margins.Discrete    E[Y] at x = 1 less E[Y] at x = 0, for 0/1 variables
 %   CountFit    observed against predicted count frequencies and a Pearson
 %               chi-square with its degrees of freedom and p-value
+%
+% The effects are total effects. A variable moves in every equation that holds it: in the
+% count equation, in the participation equation of a hurdle model (which holds all of Xa
+% by default), in the zero-inflation equation and in the overdispersion equation. For a
+% hurdle or a zero-inflated model, with P the probability of taking part (Cameron and
+% Trivedi 2013, Regression Analysis of Count Data, ch. 3 and 4),
+%   dE[Y]/dx = dP/dx * E[Y|taking part] + P * dE[Y|taking part]/dx
+% A column of Xnb, Xzinf or Xh belongs to a column of Xa when it holds the same variable,
+% if need be in another unit (a + c*x). Other functions of a variable - a square, a
+% logarithm, an interaction, in Xa as well - stay where they are, and a variable that is
+% not in Xa has no row in Margins.
 %
 % Consumer surplus per trip is -1/beta_tc (Hellerstein and Mendelsohn 1993). Per
 % person it is E[Y]/(-beta_tc), where E[Y] follows the sampling scheme - see
@@ -132,10 +145,24 @@ end
 
 isConst = all(IN.Xa == IN.Xa(1,:),1);
 okElast = all(IN.Xa > 0,1); % an elasticity is only meaningful for a strictly positive regressor
+isDummy = all(IN.Xa == 0 | IN.Xa == 1,1) & ~isConst;
 NVarA = EO.NVarA;
 AMEsim = zeros(EO.NSim,NVarA);
 ELAsim = zeros(EO.NSim,NVarA);
+DISsim = NaN(EO.NSim,NVarA);
 step = 1e-5*max(1,std(IN.Xa,0,1));
+
+% E[Y] when variable j moves by h (one step for all, or one per observation), in all the
+% equations that hold it. Moved in Xa alone, as it used to be, a variable that is in the
+% participation or in the inflation equation as well keeps only a part of its effect.
+inA = eye(NVarA);
+inNB = zeros(NVarA,size(IN.Xnb,2));
+inZinf = zeros(NVarA,size(IN.Xzinf,2));
+for j = find(~isConst)
+    inNB(j,:) = sameVariable(IN.Xa(:,j),IN.Xnb);
+    inZinf(j,:) = sameVariable(IN.Xa(:,j),IN.Xzinf);
+end
+EYmoved = @(bb,j,h) CDM_EY(bb,IN.Xa+h*inA(j,:),IN.Xnb+h*inNB(j,:),IN.Xzinf+h*inZinf(j,:),EO);
 
 for r = 1:EO.NSim
     br = Bsim(:,r);
@@ -145,38 +172,41 @@ for r = 1:EO.NSim
             AMEsim(r,j) = NaN; ELAsim(r,j) = NaN;
             continue
         end
-        Xp = IN.Xa; Xp(:,j) = Xp(:,j)+step(j);
-        Xm = IN.Xa; Xm(:,j) = Xm(:,j)-step(j);
-        d = (CDM_EY(br,Xp,IN.Xnb,IN.Xzinf,EO)-CDM_EY(br,Xm,IN.Xnb,IN.Xzinf,EO))/(2*step(j));
+        d = (EYmoved(br,j,step(j))-EYmoved(br,j,-step(j)))/(2*step(j));
         AMEsim(r,j) = W'*d;
         if okElast(j)
             ELAsim(r,j) = W'*(d.*IN.Xa(:,j)./EYr);
         else
             ELAsim(r,j) = NaN;
         end
+        if isDummy(j)
+            DISsim(r,j) = W'*(EYmoved(br,j,1-IN.Xa(:,j))-EYmoved(br,j,-IN.Xa(:,j)));
+        end
     end
 end
 
-AME = zeros(NVarA,1); ELA = zeros(NVarA,1);
+AME = zeros(NVarA,1); ELA = zeros(NVarA,1); DIS = NaN(NVarA,1);
 EYb = Results.EY;
 for j = 1:NVarA
     if isConst(j)
         AME(j) = NaN; ELA(j) = NaN;
         continue
     end
-    Xp = IN.Xa; Xp(:,j) = Xp(:,j)+step(j);
-    Xm = IN.Xa; Xm(:,j) = Xm(:,j)-step(j);
-    d = (CDM_EY(b,Xp,IN.Xnb,IN.Xzinf,EO)-CDM_EY(b,Xm,IN.Xnb,IN.Xzinf,EO))/(2*step(j));
+    d = (EYmoved(b,j,step(j))-EYmoved(b,j,-step(j)))/(2*step(j));
     AME(j) = W'*d;
     if okElast(j)
         ELA(j) = W'*(d.*IN.Xa(:,j)./EYb);
     else
         ELA(j) = NaN;
     end
+    if isDummy(j)
+        DIS(j) = W'*(EYmoved(b,j,1-IN.Xa(:,j))-EYmoved(b,j,-IN.Xa(:,j)));
+    end
 end
 
 Results.Margins = struct('AME',[AME,std(AMEsim,0,1)'], ...
                          'Elasticity',[ELA,std(ELAsim,0,1)'], ...
+                         'Discrete',[DIS,std(DISsim,0,1)'], ...
                          'Names',{EO.NamesA});
 
 %% Fit to the count distribution
@@ -262,6 +292,16 @@ if EO.Display ~= 0
             AME(j),Results.Margins.AME(j,2),ELA(j),Results.Margins.Elasticity(j,2))
         end
     end
+    if any(isDummy)
+        fprintf('%-30s%12s%10s\n','0/1 variables','0 -> 1','s.e.')
+        for j = find(isDummy)
+            fprintf('%-30s%12.4f%10.4f\n',char(EO.NamesA(j)),DIS(j),Results.Margins.Discrete(j,2))
+        end
+    end
+    also = any(inNB,2) | any(inZinf,2);
+    if any(also) % a hurdle model, say - a transformed copy of a variable would be missing here
+        fprintf('in more than one equation, all counted: %s\n',strjoin(cellstr(EO.NamesA(also)),', '))
+    end
 
     fprintf('\n')
     cprintf('*Black','Fit to the count distribution \n')
@@ -275,4 +315,14 @@ if EO.Display ~= 0
     fprintf('%-8s%14s%14.4f  (df %d, p %.4f)\n','Pearson','chi2',chi2,df,Results.CountFit.pValue)
     fprintf('\n')
 end
+end
+
+
+function c = sameVariable(x,X)
+% sameVariable finds the columns of X that hold the variable x, if need be in another unit:
+% a + c*x. It returns c for each column, 0 for the columns that hold something else.
+dx = x-mean(x);
+dX = X-mean(X,1);
+c = (dx'*dX)/(dx'*dx);
+c(max(abs(dX-dx*c),[],1) > 1e-6*max(abs(dX),[],1)) = 0;
 end

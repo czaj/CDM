@@ -100,6 +100,83 @@ Ez0 = CDM_EY([0;-800],Xa1,Xnb1,zeros(1,0),En1);
 report('E[Y|Y>0] zero-truncated NB at ln(alpha) = -800',abs(Ez0-1/(-expm1(-1))) < 1e-12, ...
     sprintf('formula %.10f vs Poisson limit %.10f',Ez0,1/(-expm1(-1))));
 
+%% Marginal effects on E[Y]
+% A variable has to move in every equation that holds it. E[Y] is computed here from the
+% probability functions, for parameters that are set and not estimated.
+rng(4242)
+m = 120;
+Xm = [ones(m,1),unifrnd(5,40,m,1),unifrnd(1,4,m,1),double(rand(m,1) < 0.4)]; % the last one is a dummy
+bA = [1.2;-0.04;0.2;0.35];
+Em = struct('NVarA',4,'NVarNB',0,'NVarZinf',0,'NB',0,'NBtype',2,'Zinf',0,'Truncated',0,'Censored',0, ...
+    'RealMin',0,'Display',0,'TC_par_index',2,'NamesA',{{'Cons';'Travel cost';'Income';'Member'}});
+hurdleOpt = struct('Zinf',1,'Truncated',1,'Hurdle',1); bH = -[0.8;-0.03;0.3;0.4]; % P = 1-q
+variants = { ... name, options, Xnb, Xzinf, parameters
+    'Poisson',struct(),zeros(m,0),zeros(m,0),bA; ...
+    'hurdle Poisson, logit, default Xh',hurdleOpt,zeros(m,0),Xm,[bA;bH]; ...
+    'hurdle NB2, probit, Xh in other units',mergeOpt(hurdleOpt,struct('NB',1,'probit',1)),ones(m,1),[ones(m,1),Xm(:,2)/100,1-Xm(:,4)],[bA;-0.5;-[0.2;-1.5;-0.3]]; ...
+    'zero-inflated Poisson',struct('Zinf',1),zeros(m,0),Xm(:,[1 2 4]),[bA;-1;0.03;-0.5]; ...
+    'zero-truncated NB2, variables in Xnb',struct('NB',1,'Truncated',1),Xm(:,[1 3 4]),zeros(m,0),[bA;-1;0.4;0.5]; ...
+    'on-site NB1, variables in Xnb',struct('NB',1,'NBtype',1,'Truncated',2),Xm(:,[1 3 4]),zeros(m,0),[bA;-1;0.4;0.5]};
+
+    function S = mergeOpt(S,T)
+        for name = fieldnames(T)', S.(name{1}) = T.(name{1}); end
+    end
+
+    function E = meanOf(b,E1,X,Xnb1,Xz1)
+        % E[Y] summed over the probabilities of 0, 1, 2, ...
+        lam1 = exp(X*b(1:4)); kk = 0:600; % long enough for the heaviest tail here
+        if E1.NB == 1
+            th1 = exp(-Xnb1*b(4+(1:E1.NVarNB))); if E1.NBtype == 1, th1 = th1.*lam1; end
+            f = nbinpdf(repmat(kk,m,1),repmat(th1,1,numel(kk)),repmat(th1./(th1+lam1),1,numel(kk)));
+        else
+            f = poisspdf(repmat(kk,m,1),repmat(lam1,1,numel(kk)));
+        end
+        switch E1.Truncated
+            case 0, E = f*kk';
+            case 1, E = (f*kk')./(1-f(:,1));
+            case 2, E = (f*(kk.^2)')./(f*kk');
+        end
+        if E1.Zinf == 1
+            v = Xz1*b(4+E1.NVarNB+1:end);
+            if isfield(E1,'probit'), E = normcdf(-v).*E; else, E = E./(1+exp(v)); end
+        end
+    end
+
+for q = 1:size(variants,1)
+    ok = false; detail = '';
+    try
+        E1 = mergeOpt(Em,variants{q,2}); Xnb1 = variants{q,3}; Xz1 = variants{q,4}; b1 = variants{q,5};
+        E1.NVarNB = size(Xnb1,2); E1.NVarZinf = size(Xz1,2); E1.Params = numel(b1);
+        V1 = 1e-6*eye(numel(b1));
+        R1 = struct('bhat',b1,'ihess',V1,'EstimOpt',E1, ...
+            'INPUT',struct('Y',mod((1:m)',5)+1,'Xa',Xm,'Xnb',Xnb1,'Xzinf',Xz1,'W',ones(m,1)));
+        R1 = CDM_post(R1,struct('NSim',500));
+        own = NaN(4,4); % derivative, elasticity, 0 -> 1, delta-method s.e. of the derivative
+        for j = 2:4
+            sNB = 0*Xnb1(1,:); sZ = 0*Xz1(1,:); % how the other matrices follow variable j
+            for c = 1:numel(sNB), if isequal(Xnb1(:,c),Xm(:,j)), sNB(c) = 1; end, end
+            for c = 1:numel(sZ)
+                if isequal(Xz1(:,c),Xm(:,j)), sZ(c) = 1; elseif isequal(Xz1(:,c),Xm(:,j)/100), sZ(c) = 1/100; elseif isequal(Xz1(:,c),1-Xm(:,j)), sZ(c) = -1; end
+            end
+            EYat = @(b,h) meanOf(b,E1,Xm+h*((1:4) == j),Xnb1+h*sNB,Xz1+h*sZ);
+            dEY = @(b) (EYat(b,1e-4)-EYat(b,-1e-4))/2e-4;
+            own(j,1) = mean(dEY(b1));
+            if all(Xm(:,j) > 0), own(j,2) = mean(dEY(b1).*Xm(:,j)./EYat(b1,0)); end
+            if j == 4, own(j,3) = mean(EYat(b1,1-Xm(:,j))-EYat(b1,-Xm(:,j))); end
+            J = zeros(1,numel(b1));
+            for c = 1:numel(b1), e = zeros(numel(b1),1); e(c) = 1e-4; J(c) = (mean(dEY(b1+e))-mean(dEY(b1-e)))/2e-4; end
+            own(j,4) = sqrt(J*V1*J');
+        end
+        got = [R1.Margins.AME(:,1),R1.Margins.Elasticity(:,1),R1.Margins.Discrete(:,1),R1.Margins.AME(:,2)];
+        rel = max(abs(got./own-1),[],1); % NaN where neither is defined
+        ok = isequal(isnan(got(2:4,:)),isnan(own(2:4,:))) && all(rel(1:3) < 1e-5) && rel(4) < 0.15;
+        detail = sprintf('dE[Y]/dcost %.4f (own %.4f), member 0 -> 1 %.4f (%.4f), s.e. within %.0f%%',got(2,1),own(2,1),got(4,3),own(4,3),100*rel(4));
+    catch ME
+        detail = ME.message;
+    end
+    report(['effects on E[Y]: ' variants{q,1}],ok,detail);
+end
+
 %% Consumer surplus recovered on simulated data
 rng(777)
 n = 4000;
