@@ -6,6 +6,8 @@ Count Data Models
 
 This is a package of Matlab scripts and functions that allow for the estimation of count data models, in particular for single-site travel cost method (TCM) studies of recreation demand. The dependent variable is a count — the number of trips a respondent takes — and the package covers the sampling schemes that on-site and off-site recreation surveys typically produce.
 
+**CDM is for power users:** researchers who model recreation trips and other counts regularly and want full control over the variance function, the correction for on-site sampling, the covariates of overdispersion and the standard errors. You write models as short scripts, and the output tells you how far to trust the estimates. If this is your first model, start with `CDM_demo.m`, which goes through the whole family of models on simulated data.
+
 **Results from earlier versions.** Several results were corrected in December 2026, among them the marginal effects and elasticities of hurdle models, zero-inflated models and truncated Negative Binomial models with covariates of overdispersion, the pseudo-R² of hurdle models, the test of the count fit, and standard errors of Negative Binomial and censored models in special cases. Section A of the [CHANGELOG](CHANGELOG.md) says which stored results to estimate again and which numbers to replace.
 
 This package includes the following models:
