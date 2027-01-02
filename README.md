@@ -293,7 +293,9 @@ You may want to begin by adding the CDM and [Tools](https://github.com/czaj/Tool
 
 ## How to cite
 
-Mikołaj Czajkowski, Katarzyna Skrzypek. *CDM: count data models for recreation demand in MATLAB*. Zenodo, [doi:10.5281/zenodo.25133480](https://doi.org/10.5281/zenodo.25133480). Source code: [czaj/CDM](https://github.com/czaj/CDM). This DOI covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. Cite the release you used, or give the commit permalink if you used code between releases.
+Czajkowski, M., Budziński, W., & Skrzypek, K. (2026). *CDM: count data models for recreation demand in MATLAB* (Version v1.1.0) [Computer software]. Zenodo. [https://doi.org/10.5281/zenodo.25133480](https://doi.org/10.5281/zenodo.25133480)
+
+Give the version you used and the year of its release. The DOI above covers all versions and resolves to the latest one; the DOI of each release is listed on its Zenodo page. If you used code between releases, give the commit permalink. Source code: [czaj/CDM](https://github.com/czaj/CDM).
 
 - **On-site trip counts: truncation and endogenous stratification.** Shaw (1988). [On-site samples' regression: Problems of non-negative integers, truncation, and endogenous stratification](https://doi.org/10.1016/0304-4076(88)90003-6).
 
